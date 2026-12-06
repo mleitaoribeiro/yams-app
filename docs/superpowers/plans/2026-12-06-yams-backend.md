@@ -20,7 +20,7 @@ logback 1.6.8, munit 1.3.6, munit-cats-effect 2.2.1, munit-scalacheck 1.3.1.
 
 ## Global Constraints
 
-- **Prerequisite:** the user installs tooling with SDKMAN (`sdk install java 21.x-tem`,
+- **Prerequisite:** the user installs tooling with SDKMAN (`sdk install java 21.0.13.0+9-zulu`,
   `sdk install sbt 1.13.1`). Never install tools yourself. If `sbt` is missing, stop and say so.
 - Every version pinned in `project/Dependencies.scala`; stable releases only.
 - `core` depends on cats-core only. No cats-effect, http4s or circe in `core`.

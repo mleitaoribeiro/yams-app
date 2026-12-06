@@ -124,7 +124,7 @@ Errors: `{ "code": "CATEGORY_ALREADY_FILLED", "details": {...} }` with codes suc
 
 ## Verification
 
-Requires the user to have run `sdk install java 21.x-tem` and `sdk install sbt 1.13.1` first.
+Requires the user to have run `sdk install java 21.0.13.0+9-zulu` and `sdk install sbt 1.13.1` first.
 - `sbt check` (format check, scalafix check, all tests, warnings as errors).
 - `core`: example test for every row of the rules table, every `DomainError`; scalacheck
   properties (valid points always accepted / anything else rejected; bonus iff upper ≥ 63; total

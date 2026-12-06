@@ -52,7 +52,7 @@ Exact scoring per category is defined in
 |----------------|---------------------------------------------|-----------|
 | Language       | Scala 3 (LTS)                               | 3.9.0     |
 | Build          | sbt                                         | 1.13.1    |
-| JDK            | Temurin / OpenJDK                           | 21+       |
+| JDK            | Azul Zulu (OpenJDK)                         | 21        |
 | Effects        | cats-effect                                 | 3.7.1     |
 | FP core        | cats                                        | 2.13.0    |
 | Streaming      | fs2                                         | 3.16.0    |
@@ -98,7 +98,7 @@ Base package: `yams`. One top-level public type per file, file named after it.
 
 ## 5. Commands
 
-Tooling is installed with [SDKMAN!](https://sdkman.io) (`sdk install java 21.x-tem`,
+Tooling is installed with [SDKMAN!](https://sdkman.io) (`sdk install java 21.0.13.0+9-zulu`,
 `sdk install sbt 1.13.1`). Scala itself is fetched by sbt; no separate install is needed.
 
 ```bash
