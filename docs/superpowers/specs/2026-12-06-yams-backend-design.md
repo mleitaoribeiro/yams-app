@@ -59,7 +59,9 @@ Lifecycle: `Lobby` → `InProgress` → `Finished`.
   The token only proves you belong to the game; any member may enter the current player's score.
   Each action records **who entered it** (shown in the snapshot) so mistakes are traceable.
 - **Undo**: any player may undo the **most recent** action until the next action is entered
-  (fixes typos without reopening older turns). The turn goes back to that player.
+  (fixes typos without reopening older turns). The turn goes back to that player. The request
+  sends the `playerId` of the action the sender sees as the most recent; if a later action was
+  entered meanwhile, the undo is rejected with `STALE_TURN` instead of reverting it.
 - Disconnects don't matter: reopening the game with the token resumes. Idle games are removed
   from memory after 24 h; everything is lost on server restart (accepted).
 - **Print the result**: `GET …/result` returns the final sheets, totals and ranking once the game
@@ -76,13 +78,14 @@ Endpoints (`/api/v1`):
 | GET    | `/games/{id}`                | any player     | full snapshot                      |
 | POST   | `/games/{id}/scores`         | any player     | `{category, points}` → current player's sheet |
 | POST   | `/games/{id}/extra-yams`     | any player     | `{crossOut: category}` → current player's sheet |
-| POST   | `/games/{id}/undo`           | any player     | revert most recent action          |
+| POST   | `/games/{id}/undo`           | any player     | `{playerId}` → revert most recent action |
 | GET    | `/games/{id}/result`         | any player     | final result (Finished only)       |
 | WS     | `/games/{id}/live`           | any player     | pushes snapshot after every change |
 
 Because several phones can enter the same turn, `scores`/`extra-yams` also send the
 `playerId` whose turn the sender sees; if the turn already moved on, the request is rejected
-with `STALE_TURN` instead of landing on the next player's sheet.
+with `STALE_TURN` instead of landing on the next player's sheet. `undo` likewise sends the
+`playerId` of the most recent action the sender sees, so it never reverts a later one.
 
 Errors: `{ "code": "CATEGORY_ALREADY_FILLED", "details": {...} }` with codes such as
 `INVALID_POINTS`, `STALE_TURN`, `CATEGORY_ALREADY_FILLED`, `EXTRA_YAMS_NOT_ALLOWED`,

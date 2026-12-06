@@ -21,6 +21,9 @@ final case class ScoreRequest(playerId: PlayerId, category: Category, points: In
 /** `POST /games/{id}/extra-yams`; `playerId` is the player whose turn the sender sees. */
 final case class ExtraYamsRequest(playerId: PlayerId, crossOut: Category)
 
+/** `POST /games/{id}/undo`; `playerId` is the player whose action the sender sees as the most recent. */
+final case class UndoRequest(playerId: PlayerId)
+
 /** What creating or joining returns; `playerToken` is the secret for every later call. */
 final case class JoinedResponse(gameId: UUID, joinCode: String, playerId: UUID, playerToken: String)
 

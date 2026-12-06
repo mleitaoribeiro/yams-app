@@ -26,6 +26,7 @@ object Codecs:
   given Decoder[JoinGameRequest]   = Decoder.forProduct2("joinCode", "playerName")(JoinGameRequest.apply)
   given Decoder[ScoreRequest]      = Decoder.forProduct3("playerId", "category", "points")(ScoreRequest.apply)
   given Decoder[ExtraYamsRequest]  = Decoder.forProduct2("playerId", "crossOut")(ExtraYamsRequest.apply)
+  given Decoder[UndoRequest]       = Decoder.forProduct1("playerId")(UndoRequest.apply)
 
   given Encoder[JoinedResponse] = Encoder.AsObject.derived
   given Encoder[ErrorBody]      = Encoder.AsObject.derived

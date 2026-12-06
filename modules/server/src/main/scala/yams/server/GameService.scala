@@ -59,9 +59,9 @@ final class GameService(repo: GameRepository, hub: GameHub, ids: IdSource, clock
   ): IO[Either[AppError, Game]] =
     write(id, token)((game, by) => game.extraYams(by, forPlayer, crossOut))
 
-  /** Reverts the most recent action. */
-  def undo(id: GameId, token: PlayerToken): IO[Either[AppError, Game]] =
-    write(id, token)((game, by) => game.undo(by))
+  /** Reverts the most recent action, which must be `expected`'s (the one the sender sees as latest). */
+  def undo(id: GameId, token: PlayerToken, expected: PlayerId): IO[Either[AppError, Game]] =
+    write(id, token)((game, by) => game.undo(by, expected))
 
   /** The finished game with its ranking. */
   def result(id: GameId, token: PlayerToken): IO[Either[AppError, (Game, List[Standing])]] =

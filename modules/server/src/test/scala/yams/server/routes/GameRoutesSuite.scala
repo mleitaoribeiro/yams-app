@@ -225,11 +225,19 @@ class GameRoutesSuite extends CatsEffectSuite:
       assertEquals(sheet.downField("lowerTotal").as[Int], Right(100))
       assertEquals(r._2.hcursor.downField("lastAction").downField("type").as[String], Right("EXTRA_YAMS"))
 
+  private def undo(p: Players, by: String, lastPlayer: String) =
+    p.app.call(
+      Method.POST,
+      s"/games/${p.gameId}/undo",
+      Some(by),
+      Some(json(s"""{"playerId":"$lastPlayer"}""")),
+    )
+
   test("POST undo reverts the last action"):
     for
       p <- started
       _ <- score(p, p.ana._2, p.ana._1, "CHANCE", Json.fromInt(20))
-      r <- p.app.call(Method.POST, s"/games/${p.gameId}/undo", Some(p.bea._2))
+      r <- undo(p, p.bea._2, p.ana._1)
     yield
       assertEquals(r._1, Status.Ok)
       assertEquals(str(r._2, "currentPlayerId"), p.ana._1)
@@ -370,8 +378,29 @@ class GameRoutesSuite extends CatsEffectSuite:
   test("NOTHING_TO_UNDO 409"):
     for
       p <- started
-      r <- p.app.call(Method.POST, s"/games/${p.gameId}/undo", Some(p.ana._2))
+      r <- undo(p, p.ana._2, p.ana._1)
     yield assertEquals(code(r), (Status.Conflict, "NOTHING_TO_UNDO"))
+
+  test("STALE_TURN 409 when undo names a player other than the last action's"):
+    for
+      p     <- started
+      _     <- score(p, p.ana._2, p.ana._1, "CHANCE", Json.fromInt(20))
+      _     <- score(p, p.bea._2, p.bea._1, "CHANCE", Json.fromInt(10))
+      stale <- undo(p, p.ana._2, p.ana._1)
+      view  <- p.app.call(Method.GET, s"/games/${p.gameId}", Some(p.ana._2))
+    yield
+      assertEquals(code(stale), (Status.Conflict, "STALE_TURN"))
+      assertEquals(view._2.hcursor.downField("lastAction").downField("playerId").as[String], Right(p.bea._1))
+
+  test("INVALID_REQUEST 400 when undo has no body or no playerId"):
+    for
+      p       <- started
+      _       <- score(p, p.ana._2, p.ana._1, "CHANCE", Json.fromInt(20))
+      missing <- p.app.call(Method.POST, s"/games/${p.gameId}/undo", Some(p.ana._2))
+      noField <- p.app.call(Method.POST, s"/games/${p.gameId}/undo", Some(p.ana._2), Some(json("{}")))
+    yield
+      assertEquals(code(missing), (Status.BadRequest, "INVALID_REQUEST"))
+      assertEquals(code(noField), (Status.BadRequest, "INVALID_REQUEST"))
 
   /** Both players fill every box: Ana with the highest allowed score, Bea with zeros. */
   private def finishedGame: IO[Players] =

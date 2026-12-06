@@ -136,7 +136,7 @@ class GameServiceSuite extends CatsEffectSuite:
       svc        <- makeService
       (ana, bea) <- startedGame(svc)
       _          <- ok(svc.score(ana.gameId, bea.token, ana.playerId, Category.Yams, 50))
-      undone     <- ok(svc.undo(ana.gameId, bea.token))
+      undone     <- ok(svc.undo(ana.gameId, bea.token, ana.playerId))
       notYet     <- svc.extraYams(ana.gameId, ana.token, ana.playerId, Category.Ones)
       early      <- svc.result(ana.gameId, ana.token)
     yield

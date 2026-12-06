@@ -15,8 +15,6 @@ import io.circe.parser
 import org.http4s.*
 import org.http4s.circe.CirceEntityEncoder.*
 import org.http4s.dsl.io.*
-import org.http4s.headers.`Content-Type`
-import org.http4s.headers.Accept
 
 import java.util.UUID
 import org.typelevel.ci.*
@@ -58,7 +56,11 @@ object GameRoutes:
           case Left(bad) => IO.pure(bad)
           case Right(b)  => service.extraYams(game, token, b.playerId, b.crossOut).map(snapshot)
     case req @ POST -> Root / "api" / "v1" / "games" / id / "undo" =>
-      member(req, id)((game, token) => service.undo(game, token).map(snapshot))
+      member(req, id): (game, token) =>
+        decode[UndoRequest](req).flatMap:
+          case Left(bad) => IO.pure(bad)
+          case Right(b)  => service.undo(game, token, b.playerId).map(snapshot)
+  end handler
 
   /** Resolves the game id and token of a request, answering 404/401 when they are missing or malformed. */
   private def member(req: Request[IO], rawId: String)(
@@ -82,7 +84,7 @@ object GameRoutes:
         if asText then
           Response[IO](Status.Ok)
             .withEntity(ResultText.render(game, s))(using EntityEncoder.stringEncoder[IO])
-            .withContentType(`Content-Type`(MediaType.text.plain, Charset.`UTF-8`))
+            .withContentType(headers.`Content-Type`(MediaType.text.plain, Charset.`UTF-8`))
         else Response[IO](Status.Ok).withEntity(ResultResponse.from(game, s))
       case Right((_: Game.Lobby | _: Game.InProgress, _)) =>
         ErrorMapping.toResponse(AppError.Domain(DomainError.GameNotFinished))
@@ -90,7 +92,7 @@ object GameRoutes:
   /** True when the client asked for `text/plain` (or `text/*`); `*/*` and anything else get JSON. */
   private def wantsText(req: Request[IO]): Boolean =
     req.headers
-      .get[Accept]
+      .get[headers.Accept]
       .exists(_.values.exists(r =>
         r.mediaRange.mainType == "text" && r.mediaRange.satisfiedBy(MediaType.text.plain)
       ))
