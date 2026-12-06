@@ -22,7 +22,22 @@ lazy val core = (project in file("modules/core"))
 lazy val server = (project in file("modules/server"))
   .dependsOn(core)
   .settings(commonSettings)
-  .settings(name := "yams-server")
+  .settings(
+    name := "yams-server",
+    libraryDependencies ++= Seq(
+      Dependencies.catsEffect,
+      Dependencies.fs2Core,
+      Dependencies.http4sEmber,
+      Dependencies.http4sDsl,
+      Dependencies.http4sCirce,
+      Dependencies.circeCore,
+      Dependencies.circeGeneric,
+      Dependencies.circeParser,
+      Dependencies.ciris,
+      Dependencies.log4catsSlf4j,
+      Dependencies.logbackClassic,
+    ) ++ Seq(Dependencies.munit, Dependencies.munitCatsEffect, Dependencies.catsEffectTestkit).map(_ % Test),
+  )
 
 lazy val root = (project in file("."))
   .aggregate(core, server)
