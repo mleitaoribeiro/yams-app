@@ -103,19 +103,24 @@ path is `404 NOT_FOUND`, a request body over 16 KiB is `413 PAYLOAD_TOO_LARGE` (
   implementing the table above.
 - `ScoreSheet.scala` — filled boxes `Map[Category, Points]`, `extraYams: Boolean`; `fill`,
   `applyExtraYams`, derived `upperTotal`, `bonus`, `lowerTotal`, `total`, `isComplete`.
-- `Game.scala` — `enum Game { Lobby, InProgress, Finished }`; ids (`GameId`, `PlayerId`,
-  `JoinCode`, `PlayerName` as opaque types); pure transitions `join`, `start`, `score`,
-  `extraYams`, `undo`; `currentPlayer`; `Ranking`.
+- `Ids.scala` — `GameId`, `PlayerId`, `JoinCode`, `PlayerName` as opaque types.
+- `Game.scala` — `enum Game { Lobby, InProgress, Finished }`; pure transitions `join`, `start`,
+  `score`, `extraYams`, `undo`; `currentPlayer`; `ranking`.
 - `DomainError.scala` — sealed enum, one case per rule violation.
 
 `modules/server/src/main/scala/yams/server/`
 - `Main.scala` (`IOApp.Simple`, `Resource` wiring), `AppConfig.scala` (ciris).
-- `GameRepository.scala` — trait; `InMemoryGameRepository` using `MapRef` of per-game
-  `AtomicCell` (serializes concurrent writes to one game) + idle eviction.
-- `GameService.scala` — loads game, applies `core` transition, saves, publishes snapshot to the
-  game's bounded fs2 `Topic`.
-- `routes/GameRoutes.scala`, `routes/LiveRoutes.scala` (WebSocket), `json/Dtos.scala`,
-  `json/Codecs.scala`, `ErrorMapping.scala`, `ResultText.scala` (plain-text printable result).
+- `GameRepository.scala` — trait; `InMemoryGameRepository` using a `Ref[Map[GameId,
+  AtomicCell]]`, one `AtomicCell` per game (serializes concurrent writes to one game) + idle
+  eviction.
+- `GameService.scala` — loads game, applies `core` transition, saves, publishes the snapshot
+  through `GameHub`.
+- `GameHub.scala` — one fs2 `SignallingRef` per game holding the latest snapshot: subscribers get
+  the current state first, then each newer one; a slow subscriber skips intermediate snapshots
+  instead of blocking writers.
+- `routes/GameRoutes.scala`, `routes/LiveRoutes.scala` (WebSocket), `routes/Edge.scala` (body
+  limit, 404 and 500 handling for both), `json/Dtos.scala`, `json/Codecs.scala`,
+  `ErrorMapping.scala`, `ResultText.scala` (plain-text printable result).
 - Random join codes / tokens via cats-effect `Random`/`SecureRandom` (injected, seedable in tests).
 
 ## Next steps
