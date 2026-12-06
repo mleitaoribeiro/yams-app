@@ -25,7 +25,8 @@ Configuration comes from environment variables; all are optional:
 | `YAMS_GAME_IDLE_TIMEOUT` | `24h`     | A game nobody wrote to for this long is evicted            |
 | `YAMS_EVICTION_INTERVAL` | `1h`      | How often idle games are looked for                        |
 
-Durations are a number and a unit, e.g. `90s`, `30m`, `24h`.
+Durations are a number and a unit, e.g. `90s`, `30m`, `24h`, and must be positive; the server refuses to
+start otherwise.
 
 The API lives under `/api/v1`. When a game is finished, `GET /api/v1/games/{gameId}/result` returns the
 ranking and every sheet as JSON, or a printable table when called with `Accept: text/plain`. Live updates
