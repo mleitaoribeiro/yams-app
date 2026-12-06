@@ -396,25 +396,30 @@ class GameRoutesSuite extends CatsEffectSuite:
     yield assertEquals(code(r), (Status.UnprocessableContent, "EXTRA_YAMS_NOT_ALLOWED"))
 
   test("an unexpected failure is a generic 500 without details"):
+    val failure = RuntimeException("secret detail")
     // The repository fails with a message that must never reach the client.
     val broken = new GameRepository:
-      private val boom                              = IO.raiseError(RuntimeException("secret detail"))
-      def insert(g: StoredGame): IO[Unit]           = boom
-      def get(id: GameId): IO[Option[StoredGame]]   = boom
-      def idFor(code: JoinCode): IO[Option[GameId]] = boom
-      def modify[A](id: GameId)(f: StoredGame => IO[(StoredGame, A)])                          = boom
+      private val boom                                                = IO.raiseError(failure)
+      def insert(g: StoredGame): IO[Unit]                             = boom
+      def get(id: GameId): IO[Option[StoredGame]]                     = boom
+      def idFor(code: JoinCode): IO[Option[GameId]]                   = boom
+      def modify[A](id: GameId)(f: StoredGame => IO[(StoredGame, A)]) = boom
       def evictIdle(now: java.time.Instant, maxIdle: scala.concurrent.duration.FiniteDuration) = boom
     for
-      hub <- GameHub.make
-      ids <- TestIdSource.make
-      failing = GameRoutes(GameService(broken, hub, ids, Clock[IO]))
+      capture <- CapturingLogger.make
+      hub     <- GameHub.make
+      ids     <- TestIdSource.make
+      failing = GameRoutes(GameService(broken, hub, ids, Clock[IO])(using capture))(using capture)
       res <- failing.orNotFound
         .run(Request[IO](
           Method.GET,
           Uri.unsafeFromString(s"$Base/games/00000000-0000-0001-0000-000000000001"),
         ).putHeaders(Header.Raw(ci"X-Player-Token", "t")))
-      body <- res.as[Json]
+      text   <- res.bodyText.compile.string
+      logged <- capture.logged
     yield
       assertEquals(res.status, Status.InternalServerError)
-      assertEquals(body, json("""{"code":"INTERNAL_ERROR","details":{}}"""))
+      assertEquals(parse(text), Right(json("""{"code":"INTERNAL_ERROR","details":{}}""")))
+      assert(!text.contains("secret detail"), text)
+      assertEquals(logged.map(e => (e.level, e.throwable)), Vector(("error", Some(failure))))
 end GameRoutesSuite
