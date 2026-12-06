@@ -86,5 +86,64 @@ object Game:
           DomainError.NotHost,
         )
       case _: InProgress | _: Finished => Left(DomainError.GameAlreadyStarted)
+
+    /** Whose turn it is; `None` unless the game is in progress. */
+    def currentPlayer: Option[Player] = game match
+      case g: InProgress          => g.players.lift(g.current)
+      case _: Lobby | _: Finished => None
+
+    /**
+     * Enters `points` in `category` of `forPlayer`'s sheet, entered by `by` (any player may enter for the
+     * current one). Checks, in order: started, not finished, `by` in the game, `forPlayer` is current, points
+     * valid, box empty. Passes the turn, or finishes the game when every sheet is complete.
+     */
+    def score(
+        by: PlayerId,
+        forPlayer: PlayerId,
+        category: Category,
+        points: Int,
+    ): Either[DomainError, Game] =
+      act(by, forPlayer): sheet =>
+        for
+          valid <- Points.validate(category, points)
+          next  <- sheet.fill(category, valid)
+        yield (Action.Scored(category, valid), next)
+
+    /**
+     * Records a second Yams for `forPlayer`: +50 and `crossOut` set to 0. Same checks and turn handling as
+     * [[score]]; fails with `ExtraYamsNotAllowed` when the sheet does not permit it.
+     */
+    def extraYams(by: PlayerId, forPlayer: PlayerId, crossOut: Category): Either[DomainError, Game] =
+      act(by, forPlayer): sheet =>
+        sheet.applyExtraYams(crossOut).map(next => (Action.ExtraYams(crossOut), next))
+
+    /** Final standings, best first; `GameNotFinished` unless the game is `Finished`. */
+    def ranking: Either[DomainError, List[Standing]] = game match
+      case g: Finished =>
+        val totals = g.players.toList
+          .map(p => (p, g.sheets.get(p.id).fold(0)(_.total)))
+          .sortBy((_, total) => -total)
+        Right(totals.map((p, total) => Standing(totals.indexWhere(_._2 == total) + 1, p, total)))
+      case _: Lobby | _: InProgress => Left(DomainError.GameNotFinished)
+
+    private def act(by: PlayerId, forPlayer: PlayerId)(
+        change: ScoreSheet => Either[DomainError, (Action, ScoreSheet)]
+    ): Either[DomainError, Game] = game match
+      case _: Lobby      => Left(DomainError.GameNotStarted)
+      case _: Finished   => Left(DomainError.GameFinished)
+      case g: InProgress =>
+        for
+          _       <- Either.cond(g.players.exists(_.id == by), (), DomainError.UnknownPlayer)
+          current <- g.players.lift(g.current).toRight(DomainError.UnknownPlayer)
+          _       <- Either.cond(current.id == forPlayer, (), DomainError.StaleTurn)
+          sheet   <- g.sheets.get(forPlayer).toRight(DomainError.UnknownPlayer)
+          result  <- change(sheet)
+        yield advance(g, LastAction(result._1, forPlayer, by, g.copy(lastAction = None)), result._2)
+
+    private def advance(g: InProgress, last: LastAction, sheet: ScoreSheet): Game =
+      val sheets = g.sheets.updated(last.player, sheet)
+      if g.players.forall(p => sheets.get(p.id).exists(_.isComplete)) then
+        Finished(g.id, g.joinCode, g.hostId, g.players, sheets, Some(last))
+      else g.copy(sheets = sheets, current = (g.current + 1) % g.players.size, lastAction = Some(last))
   end extension
 end Game
