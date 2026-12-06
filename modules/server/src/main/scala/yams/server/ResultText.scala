@@ -3,8 +3,9 @@ package yams.server
 import yams.core.*
 
 /**
- * The printable final result: a standings table and one sheet column per player. Plain ASCII, so it prints
- * the same everywhere. Labels are English; the frontend does its own wording.
+ * The printable final result: a standings table and one sheet column per player. Labels are English ASCII
+ * (the frontend does its own wording); player names are printed as entered, accents included, so the text is
+ * UTF-8 and columns are padded by character count.
  */
 object ResultText:
 

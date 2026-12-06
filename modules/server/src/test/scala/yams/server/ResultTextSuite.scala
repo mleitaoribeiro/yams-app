@@ -19,7 +19,9 @@ class ResultTextSuite extends FunSuite:
    * Ana opens with a Yams worth 50, uses the extra Yams on Ones and takes the best score everywhere else; Bea
    * takes the second-lowest allowed score in every box.
    */
-  private val finished: Game.Finished =
+  private val finished: Game.Finished = finishedGame(ana, bea)
+
+  private def finishedGame(ana: Player, bea: Player): Game.Finished =
     val order = Category.Yams :: Category.values.toList.filterNot(_ == Category.Yams)
     val start = ok(
       ok(Game.create(GameId(new UUID(1L, 1L)), ok(JoinCode.parse("ABCDEF")), ana).join(bea)).start(ana.id)
@@ -65,6 +67,16 @@ class ResultTextSuite extends FunSuite:
         |""".stripMargin
     assertEquals(ResultText.render(finished, standings), expected)
 
-  test("render is plain ASCII"):
+  test("render is plain ASCII when the names are"):
     assert(ResultText.render(finished, ok(finished.ranking)).forall(_ < 128))
+
+  test("render prints player names as entered, accents included"):
+    val joao  = player(1, "João")
+    val game  = finishedGame(joao, bea)
+    val lines = ResultText.render(game, ok(game.ranking)).linesIterator.toList
+    assertEquals(
+      lines.slice(3, 6),
+      List("Place  Player  Total", "    1  João      402", "    2  Bea       178"),
+    )
+    assertEquals(lines.slice(7, 9), List("Box              João  Bea", "Ones                0    1"))
 end ResultTextSuite
