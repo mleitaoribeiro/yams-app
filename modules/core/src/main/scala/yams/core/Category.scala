@@ -1,9 +1,5 @@
 package yams.core
 
-/** The part of the score sheet a [[Category]] belongs to. */
-enum Section:
-  case Upper, Lower
-
 /** One box on the score sheet, declared in sheet order. */
 enum Category(val section: Section):
   case Ones          extends Category(Section.Upper)
