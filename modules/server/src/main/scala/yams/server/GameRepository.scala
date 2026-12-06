@@ -19,7 +19,9 @@ trait GameRepository:
 
   /**
    * Atomically replaces the game with the first result of `f`; `f` runs while holding that game's lock, so
-   * effects in it (publishing) happen in write order. `None` when the game does not exist.
+   * effects in it (publishing) happen in write order. Once started it is not cancelable, so a cancelled
+   * caller can never leave an effect of `f` (a published state) without the matching stored state. `None`
+   * when the game does not exist.
    */
   def modify[A](id: GameId)(f: StoredGame => IO[(StoredGame, A)]): IO[Option[A]]
 

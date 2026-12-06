@@ -32,8 +32,9 @@ object InMemoryGameRepository:
 
     def idFor(code: JoinCode): IO[Option[GameId]] = codes.get.map(_.get(code))
 
+    // Uncancelable: `f` publishes before the cell is written, so a cancelled request must still store.
     def modify[A](id: GameId)(f: StoredGame => IO[(StoredGame, A)]): IO[Option[A]] =
-      games.get.flatMap(_.get(id).traverse(_.evalModify(f)))
+      games.get.flatMap(_.get(id).traverse(cell => IO.uncancelable(_ => cell.evalModify(f))))
 
     def evictIdle(now: Instant, maxIdle: FiniteDuration): IO[List[GameId]] =
       val cutoff = now.minusNanos(maxIdle.toNanos)
