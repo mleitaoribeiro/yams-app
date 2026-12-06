@@ -90,7 +90,10 @@ with `STALE_TURN` instead of landing on the next player's sheet. `undo` likewise
 Errors: `{ "code": "CATEGORY_ALREADY_FILLED", "details": {...} }` with codes such as
 `INVALID_POINTS`, `STALE_TURN`, `CATEGORY_ALREADY_FILLED`, `EXTRA_YAMS_NOT_ALLOWED`,
 `GAME_NOT_STARTED`, `GAME_FINISHED`, `GAME_FULL`, `NAME_TAKEN`, `NOTHING_TO_UNDO`,
-`UNKNOWN_GAME`, `UNAUTHORIZED`.
+`UNKNOWN_GAME`, `UNAUTHORIZED`. Every response from the edge uses the same body: an unmatched
+path is `404 NOT_FOUND`, a request body over 16 KiB is `413 PAYLOAD_TOO_LARGE` (with
+`details.maxBytes`), and any unexpected failure is logged once and becomes
+`500 INTERNAL_ERROR` with empty `details`.
 
 ## Code structure
 

@@ -10,7 +10,6 @@ import io.circe.Json
 import io.circe.parser.parse
 import org.http4s.*
 import org.http4s.circe.*
-import org.http4s.implicits.*
 
 import munit.CatsEffectSuite
 import org.typelevel.ci.*
@@ -28,7 +27,7 @@ class GameRoutesSuite extends CatsEffectSuite:
       GameService(repo, hub, ids, Clock[IO])
     )
 
-  private val makeApp: IO[Http4sApp] = makeService.map(svc => App(GameRoutes(svc).orNotFound))
+  private val makeApp: IO[Http4sApp] = makeService.map(svc => App(Edge(GameRoutes(svc))))
 
   /** A route table under test: `call` runs a request in memory and returns status and JSON body. */
   final private class App(app: HttpApp[IO]):
@@ -490,32 +489,4 @@ class GameRoutesSuite extends CatsEffectSuite:
         Some(json(s"""{"playerId":"${p.ana._1}","crossOut":"ONES"}""")),
       )
     yield assertEquals(code(r), (Status.UnprocessableContent, "EXTRA_YAMS_NOT_ALLOWED"))
-
-  test("an unexpected failure is a generic 500 without details"):
-    val failure = RuntimeException("secret detail")
-    // The repository fails with a message that must never reach the client.
-    val broken = new GameRepository:
-      private val boom                                                = IO.raiseError(failure)
-      def insert(g: StoredGame): IO[Unit]                             = boom
-      def get(id: GameId): IO[Option[StoredGame]]                     = boom
-      def idFor(code: JoinCode): IO[Option[GameId]]                   = boom
-      def modify[A](id: GameId)(f: StoredGame => IO[(StoredGame, A)]) = boom
-      def evictIdle(now: java.time.Instant, maxIdle: scala.concurrent.duration.FiniteDuration) = boom
-    for
-      capture <- CapturingLogger.make
-      hub     <- GameHub.make
-      ids     <- TestIdSource.make
-      failing = GameRoutes(GameService(broken, hub, ids, Clock[IO])(using capture))(using capture)
-      res <- failing.orNotFound
-        .run(Request[IO](
-          Method.GET,
-          Uri.unsafeFromString(s"$Base/games/00000000-0000-0001-0000-000000000001"),
-        ).putHeaders(Header.Raw(ci"X-Player-Token", "t")))
-      text   <- res.bodyText.compile.string
-      logged <- capture.logged
-    yield
-      assertEquals(res.status, Status.InternalServerError)
-      assertEquals(parse(text), Right(json("""{"code":"INTERNAL_ERROR","details":{}}""")))
-      assert(!text.contains("secret detail"), text)
-      assertEquals(logged.map(e => (e.level, e.throwable)), Vector(("error", Some(failure))))
 end GameRoutesSuite

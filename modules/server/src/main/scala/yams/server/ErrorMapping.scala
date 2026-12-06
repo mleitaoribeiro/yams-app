@@ -22,6 +22,13 @@ object ErrorMapping:
   /** A 400 whose `details` say which part of the request was wrong. */
   def invalidRequest(details: Json): Response[IO] = reply(Status.BadRequest, "INVALID_REQUEST", details)
 
+  /** No route matches the request's method and path. */
+  def notFound: Response[IO] = reply(Status.NotFound, "NOT_FOUND")
+
+  /** The request body is longer than `maxBytes`. */
+  def payloadTooLarge(maxBytes: Long): Response[IO] =
+    reply(Status.PayloadTooLarge, "PAYLOAD_TOO_LARGE", Json.obj("maxBytes" -> Json.fromLong(maxBytes)))
+
   /** The generic 500 for bugs and infrastructure failures. */
   def internalError: Response[IO] = reply(Status.InternalServerError, "INTERNAL_ERROR")
 

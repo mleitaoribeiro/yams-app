@@ -1,5 +1,6 @@
 package yams.server
 
+import yams.server.routes.Edge
 import yams.server.routes.GameRoutes
 import yams.server.routes.LiveRoutes
 
@@ -36,7 +37,7 @@ object Main extends IOApp.Simple:
         .default[IO]
         .withHost(config.host)
         .withPort(config.port)
-        .withHttpWebSocketApp(ws => (GameRoutes(service) <+> LiveRoutes(service, ws)).orNotFound)
+        .withHttpWebSocketApp(ws => Edge(GameRoutes(service) <+> LiveRoutes(service, ws)))
         .build
       _ <- Resource.eval(log.info(s"Server started host=${config.host} port=${config.port}"))
     yield server

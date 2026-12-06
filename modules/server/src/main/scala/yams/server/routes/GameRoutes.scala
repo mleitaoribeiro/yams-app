@@ -18,7 +18,6 @@ import org.http4s.dsl.io.*
 
 import java.util.UUID
 import org.typelevel.ci.*
-import org.typelevel.log4cats.Logger
 import scala.util.Try
 
 /** The REST endpoints of a game, mounted under `/api/v1`. Live updates are served elsewhere. */
@@ -26,9 +25,8 @@ object GameRoutes:
 
   private val TokenHeader = ci"X-Player-Token"
 
-  /** Routes over `service`; any unexpected failure is logged once and becomes a generic 500. */
-  def apply(service: GameService)(using log: Logger[IO]): HttpRoutes[IO] =
-    HttpRoutes.of[IO](handler(service).andThen(safely))
+  /** Routes over `service`; serve them through [[Edge]], which turns unexpected failures into a 500. */
+  def apply(service: GameService): HttpRoutes[IO] = HttpRoutes.of[IO](handler(service))
 
   private def handler(service: GameService): PartialFunction[Request[IO], IO[Response[IO]]] =
     case req @ POST -> Root / "api" / "v1" / "games" =>
@@ -119,11 +117,5 @@ object GameRoutes:
     Json.obj(
       "reason" -> Json.fromString("INVALID_FIELD"),
       "field"  -> Json.fromString(field),
-    )
-
-  // The edge: the only place that catches everything, logs it once and hides it from the client.
-  private def safely(io: IO[Response[IO]])(using log: Logger[IO]): IO[Response[IO]] =
-    io.handleErrorWith(t =>
-      log.error(t)("Unexpected failure while handling request").as(ErrorMapping.internalError)
     )
 end GameRoutes
