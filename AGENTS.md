@@ -253,7 +253,8 @@ Never hand-format; run the formatter. Formatting-only changes go in their own co
 - Validate at the boundary: decode DTO → smart constructors → domain. Decoding failures are `400`
   with field-level errors.
 - Error body shape: `{ "code": "CATEGORY_ALREADY_FILLED", "details": { ... } }`.
-- Every route has at least one test using `HttpRoutes.orNotFound.run` (no real network).
+- Every route has at least one test run in memory through `Edge(routes)` (the same `HttpApp` `Main`
+  serves), with no real network.
 
 ## 12. Configuration and logging
 
