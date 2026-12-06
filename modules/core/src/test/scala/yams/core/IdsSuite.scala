@@ -25,3 +25,9 @@ class IdsSuite extends FunSuite:
         b <- PlayerName.parse(" MARTA ")
       yield a.sameAs(b)
     assertEquals(result, Right(true))
+
+  test("PlayerName.parse rejects control characters inside the name"):
+    List("Ana\nBea", "Ana\tBea", "An\u0000a", "\u007fAna", "Ana\u0085").foreach: raw =>
+      assertEquals(PlayerName.parse(raw), Left(DomainError.InvalidPlayerName(raw)))
+    // Surrounding whitespace, control characters included, is trimmed like any other.
+    assertEquals(PlayerName.parse("Ana\n").map(_.value), Right("Ana"))

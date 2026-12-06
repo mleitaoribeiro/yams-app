@@ -58,7 +58,10 @@ object JoinCode:
     /** The normalized code. */
     def value: String = code
 
-/** A player's display name, trimmed and 1 to [[PlayerName.MaxLength]] characters long. */
+/**
+ * A player's display name, trimmed, 1 to [[PlayerName.MaxLength]] characters long and free of control
+ * characters (they would break the printed result table).
+ */
 opaque type PlayerName = String
 
 object PlayerName:
@@ -66,11 +69,11 @@ object PlayerName:
   /** Longest accepted name. */
   val MaxLength: Int = 20
 
-  /** Trims `raw` and checks its length; the error carries `raw` unchanged. */
+  /** Trims `raw` and checks its length and characters; the error carries `raw` unchanged. */
   def parse(raw: String): Either[DomainError, PlayerName] =
     val trimmed = raw.trim
     Either.cond(
-      trimmed.nonEmpty && trimmed.length <= MaxLength,
+      trimmed.nonEmpty && trimmed.length <= MaxLength && !trimmed.exists(Character.isISOControl),
       trimmed,
       DomainError.InvalidPlayerName(raw),
     )
