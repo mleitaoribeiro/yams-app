@@ -30,6 +30,7 @@ object Main extends IOApp.Simple:
       hub  <- Resource.eval(GameHub.make)
       ids  <- Resource.eval(IdSource.live)
       service = GameService(repo, hub, ids, cats.effect.Clock[IO])
+      // evictLoop logs and survives failed rounds itself, so the discarded outcome hides nothing.
       _      <- service.evictLoop(config.evictionEvery, config.idleTimeout).compile.drain.background
       server <- EmberServerBuilder
         .default[IO]

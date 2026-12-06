@@ -4,9 +4,11 @@ import yams.core.*
 
 import cats.effect.Clock
 import cats.effect.IO
+import cats.effect.Ref
 import cats.effect.testkit.TestControl
 import cats.syntax.all.*
 
+import java.time.Instant
 import munit.CatsEffectSuite
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
@@ -216,4 +218,32 @@ class GameServiceSuite extends CatsEffectSuite:
         assertEquals(result._1, Left(AppError.UnknownGame))
         assertEquals(result._2, Left(AppError.UnknownGame))
         assert(result._3.isRight, "a game idle for 13.5h must be kept")
+  test("a failing eviction tick is logged once and the next tick still evicts"):
+    val failure = RuntimeException("eviction failed")
+    TestControl.executeEmbed:
+      for
+        capture <- CapturingLogger.make
+        real    <- InMemoryGameRepository.make
+        calls   <- Ref[IO].of(0)
+        flaky = new GameRepository:
+          def insert(g: StoredGame): IO[Unit]                                            = real.insert(g)
+          def get(id: GameId): IO[Option[StoredGame]]                                    = real.get(id)
+          def idFor(code: JoinCode): IO[Option[GameId]]                                  = real.idFor(code)
+          def modify[A](id: GameId)(f: StoredGame => IO[(StoredGame, A)]): IO[Option[A]] =
+            real.modify(id)(f)
+          def evictIdle(now: Instant, maxIdle: FiniteDuration): IO[List[GameId]] =
+            calls.getAndUpdate(_ + 1).flatMap(n =>
+              if n == 0 then IO.raiseError(failure) else real.evictIdle(now, maxIdle)
+            )
+        hub <- GameHub.make
+        ids <- TestIdSource.make
+        svc = GameService(flaky, hub, ids, Clock[IO])(using capture)
+        ana    <- ok(svc.create("Ana"))
+        _      <- IO.sleep(25.hours)
+        result <- svc.evictLoop(every = 1.hour, maxIdle = 24.hours).compile.drain.background.surround:
+          IO.sleep(2.hours + 30.minutes) *> svc.view(ana.gameId, ana.token)
+        logged <- capture.logged
+      yield
+        assertEquals(result, Left(AppError.UnknownGame))
+        assertEquals(logged.filter(_.level == "error").map(_.throwable), Vector(Some(failure)))
 end GameServiceSuite

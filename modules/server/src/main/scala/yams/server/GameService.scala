@@ -74,9 +74,16 @@ final class GameService(repo: GameRepository, hub: GameHub, ids: IdSource, clock
   def live(id: GameId, token: PlayerToken): IO[Either[AppError, Stream[IO, Game]]] =
     view(id, token).map(_.as(hub.subscribe(id)))
 
-  /** Every `every`, removes games nobody wrote to for longer than `maxIdle` and ends their live streams. */
+  /**
+   * Every `every`, removes games nobody wrote to for longer than `maxIdle` and ends their live streams. A
+   * failed round is logged and the loop carries on, so one failure never stops eviction for good.
+   */
   def evictLoop(every: FiniteDuration, maxIdle: FiniteDuration): Stream[IO, Unit] =
-    Stream.awakeEvery[IO](every).evalMap(_ => evictIdle(maxIdle))
+    Stream.awakeEvery[IO](every).evalMap(_ => evictIdle(maxIdle).handleErrorWith(evictionFailed))
+
+  // The loop runs in the background with nobody to report to, so it is its own edge: log once, keep going.
+  private def evictionFailed(t: Throwable): IO[Unit] =
+    log.error(t)("Idle game eviction failed; retrying at the next interval")
 
   private def evictIdle(maxIdle: FiniteDuration): IO[Unit] =
     for
