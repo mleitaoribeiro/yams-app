@@ -8,7 +8,9 @@ ThisBuild / semanticdbEnabled := true
 ThisBuild / tpolecatDefaultOptionsMode := CiMode
 
 val commonSettings = Seq(
-  scalacOptions ++= Seq("-Wunused:all", "-Wvalue-discard", "-Wnonunit-statement")
+  scalacOptions ++= Seq("-Wunused:all", "-Wvalue-discard", "-Wnonunit-statement"),
+  // Nothing is published, so skip the scaladoc jar that `server/stage` would otherwise build.
+  Compile / packageDoc / publishArtifact := false,
 )
 
 lazy val core = (project in file("modules/core"))
@@ -21,9 +23,13 @@ lazy val core = (project in file("modules/core"))
 
 lazy val server = (project in file("modules/server"))
   .dependsOn(core)
+  // `server/stage` lays out a runnable app (bin/ launcher + lib/ jars) that the Docker image copies.
+  .enablePlugins(JavaAppPackaging)
   .settings(commonSettings)
   .settings(
-    name := "yams-server",
+    name                 := "yams-server",
+    Compile / mainClass  := Some("yams.server.Main"),
+    executableScriptName := "yams-server",
     libraryDependencies ++= Seq(
       Dependencies.catsEffect,
       Dependencies.fs2Core,
