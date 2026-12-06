@@ -59,7 +59,7 @@ Exact scoring per category is defined in
 | HTTP / WS      | http4s (Ember server + DSL + circe)         | 0.23.39   |
 | JSON           | circe                                       | 0.14.17   |
 | Config         | ciris                                       | 3.15.2    |
-| Logging        | log4cats-slf4j + logback-classic            | 2.8.0 / 1.5.x |
+| Logging        | log4cats-slf4j + logback-classic            | 2.8.0 / 1.6.8 |
 | Tests          | munit, munit-cats-effect, munit-scalacheck  | 1.3.6 / 2.2.1 / 1.3.1 |
 | Formatting     | scalafmt (sbt-scalafmt)                     | 3.11.5 (plugin 2.6.2) |
 | Linting        | scalafix (sbt-scalafix)                     | 0.14.10   |
