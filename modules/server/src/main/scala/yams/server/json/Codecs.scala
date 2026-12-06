@@ -7,9 +7,24 @@ import io.circe.*
 /** Circe codecs of the wire types; they live here so `core` stays free of JSON. */
 object Codecs:
 
-  /** `ThreeOfAKind` is written `THREE_OF_A_KIND`. */
-  def categoryName(c: Category): String =
-    c.toString.replaceAll("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_").toUpperCase
+  /**
+   * `ThreeOfAKind` is written `THREE_OF_A_KIND`. Spelled out rather than derived from the case name, so
+   * renaming a case cannot silently change the API and the JVM's locale plays no part.
+   */
+  def categoryName(c: Category): String = c match
+    case Category.Ones          => "ONES"
+    case Category.Twos          => "TWOS"
+    case Category.Threes        => "THREES"
+    case Category.Fours         => "FOURS"
+    case Category.Fives         => "FIVES"
+    case Category.Sixes         => "SIXES"
+    case Category.ThreeOfAKind  => "THREE_OF_A_KIND"
+    case Category.FourOfAKind   => "FOUR_OF_A_KIND"
+    case Category.FullHouse     => "FULL_HOUSE"
+    case Category.SmallStraight => "SMALL_STRAIGHT"
+    case Category.LargeStraight => "LARGE_STRAIGHT"
+    case Category.Yams          => "YAMS"
+    case Category.Chance        => "CHANCE"
 
   /** A category as its JSON string. */
   def categoryJson(c: Category): Json = Json.fromString(categoryName(c))

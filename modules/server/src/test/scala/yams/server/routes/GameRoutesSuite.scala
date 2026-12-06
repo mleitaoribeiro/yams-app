@@ -120,6 +120,21 @@ class GameRoutesSuite extends CatsEffectSuite:
       ),
     )
 
+  test("category names do not depend on the JVM's default locale"):
+    // Upper-casing "Fives" in Turkish yields a dotted capital I.
+    val turkish = java.util.Locale.forLanguageTag("tr-TR")
+    IO(java.util.Locale.getDefault)
+      .bracket(_ =>
+        IO(java.util.Locale.setDefault(turkish)) *>
+          IO(Category.values.toList.map(yams.server.json.Codecs.categoryName))
+      )(previous => IO(java.util.Locale.setDefault(previous)))
+      .map(names => assert(names.contains("FIVES"), names.toString))
+
+  test("every category name decodes back to its category"):
+    import yams.server.json.Codecs.given
+    Category.values.toList.foreach: c =>
+      assertEquals(yams.server.json.Codecs.categoryJson(c).as[Category], Right(c))
+
   test("POST /games creates a game: 201 with the host's ids and token"):
     for
       app <- makeApp
