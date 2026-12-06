@@ -95,7 +95,10 @@ docs/
 Dependency direction is one-way: `server` → `core`. `core` depends on **cats-core only**
 (no cats-effect, no http4s, no circe). If something in `core` wants `IO`, it belongs in `server`.
 
-Base package: `yams`. One top-level public type per file, file named after it.
+Base package: `yams`. One top-level public type per file, file named after it. Two deliberate
+exceptions group a cohesive set: `core/Ids.scala` holds the opaque id types (`GameId`,
+`PlayerId`, `JoinCode`, `PlayerName`) and `server/json/Dtos.scala` holds the wire DTOs, each
+companion object right after its type. Do not add other grouping files.
 
 ## 5. Commands
 
@@ -216,12 +219,14 @@ Never hand-format; run the formatter. Formatting-only changes go in their own co
 - Acquire everything (server, clients, topics, files) as `Resource`; compose in one `Resource`
   in `Main` and `useForever`. `Main` extends `IOApp.Simple`.
 - Shared mutable state: `Ref` for simple updates, `AtomicCell` when the update itself is
-  effectful, `MapRef` for per-game state. Never `synchronized`, Java locks, or `var`.
+  effectful. Per-game state is a `Ref[Map[GameId, AtomicCell[IO, StoredGame]]]`. Never
+  `synchronized`, Java locks, or `var`.
 - Concurrent updates to one game must be serialized per game (one `AtomicCell` per game) so two
   phones scoring at once cannot corrupt state.
-- Live updates: one `fs2.concurrent.Topic` (or `SignallingRef`) per game; WebSocket connections
-  subscribe and receive the full game snapshot or a typed event after each change. Always bound
-  queues; slow clients must not block the game.
+- Live updates: one `fs2.concurrent.SignallingRef` per game holding the latest full snapshot;
+  WebSocket connections subscribe and receive it after each change. A slow client skips
+  intermediate snapshots and gets the newest, so it never blocks the game (a `Topic` would block
+  publishers once a subscriber's queue fills). Any queue or topic you add must be bounded.
 - Never block a compute thread. Wrap unavoidable blocking calls in `IO.blocking`.
 - No `unsafeRunSync` outside tests' harness code.
 

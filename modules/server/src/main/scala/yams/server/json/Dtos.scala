@@ -69,21 +69,6 @@ final case class GameView(
     lastAction: Option[LastActionView],
 )
 
-/** One line of the final ranking; tied players share a `place`. */
-final case class StandingView(place: Int, playerId: UUID, name: String, total: Int)
-
-/** `GET /games/{id}/result` as JSON: the ranking and every sheet, in turn order. */
-final case class ResultResponse(standings: List[StandingView], sheets: List[SheetView])
-
-object ResultResponse:
-
-  /** Maps a finished game and its ranking to the wire result. */
-  def from(game: Game.Finished, standings: List[Standing]): ResultResponse =
-    ResultResponse(
-      standings.map(s => StandingView(s.place, s.player.id.value, s.player.name.value, s.total)),
-      GameView.from(game).sheets,
-    )
-
 object GameView:
 
   /** Maps a game to its wire snapshot; sheets follow turn order. */
@@ -138,3 +123,18 @@ object GameView:
       case Action.ExtraYams(crossOut) =>
         LastActionView("EXTRA_YAMS", last.player.value, last.enteredBy.value, None, None, Some(crossOut))
 end GameView
+
+/** One line of the final ranking; tied players share a `place`. */
+final case class StandingView(place: Int, playerId: UUID, name: String, total: Int)
+
+/** `GET /games/{id}/result` as JSON: the ranking and every sheet, in turn order. */
+final case class ResultResponse(standings: List[StandingView], sheets: List[SheetView])
+
+object ResultResponse:
+
+  /** Maps a finished game and its ranking to the wire result. */
+  def from(game: Game.Finished, standings: List[Standing]): ResultResponse =
+    ResultResponse(
+      standings.map(s => StandingView(s.place, s.player.id.value, s.player.name.value, s.total)),
+      GameView.from(game).sheets,
+    )
