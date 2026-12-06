@@ -117,6 +117,16 @@ object Game:
       act(by, forPlayer): sheet =>
         sheet.applyExtraYams(crossOut).map(next => (Action.ExtraYams(crossOut), next))
 
+    /**
+     * Reverts the most recent action, on behalf of any player `by`; works on a finished game too. Checks, in
+     * order: started (`GameNotStarted`), `by` in the game (`UnknownPlayer`), something to undo
+     * (`NothingToUndo`). The restored game has no `lastAction`, so only one level of undo exists.
+     */
+    def undo(by: PlayerId): Either[DomainError, Game] = game match
+      case _: Lobby      => Left(DomainError.GameNotStarted)
+      case g: InProgress => revert(by, g.players, g.lastAction)
+      case g: Finished   => revert(by, g.players, g.lastAction)
+
     /** Final standings, best first; `GameNotFinished` unless the game is `Finished`. */
     def ranking: Either[DomainError, List[Standing]] = game match
       case g: Finished =>
@@ -125,6 +135,16 @@ object Game:
           .sortBy((_, total) => -total)
         Right(totals.map((p, total) => Standing(totals.indexWhere(_._2 == total) + 1, p, total)))
       case _: Lobby | _: InProgress => Left(DomainError.GameNotFinished)
+
+    private def revert(
+        by: PlayerId,
+        players: Vector[Player],
+        last: Option[LastAction],
+    ): Either[DomainError, Game] =
+      for
+        _    <- Either.cond(players.exists(_.id == by), (), DomainError.UnknownPlayer)
+        last <- last.toRight(DomainError.NothingToUndo)
+      yield last.before
 
     private def act(by: PlayerId, forPlayer: PlayerId)(
         change: ScoreSheet => Either[DomainError, (Action, ScoreSheet)]
