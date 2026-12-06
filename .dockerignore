@@ -1,0 +1,14 @@
+# Only build.sbt, project/ and modules/ are needed to build the image.
+.git
+.claude
+.bsp
+.metals
+.bloop
+.idea
+.vscode
+**/target
+docs
+*.md
+Dockerfile
+compose.yaml
+.env

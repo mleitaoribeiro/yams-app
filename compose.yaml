@@ -1,0 +1,14 @@
+# Runs the Yams backend locally: `docker compose up --build`, then http://localhost:8080/api/v1.
+# Game state is in memory, so `docker compose down` (or any restart) clears every game.
+services:
+  yams-server:
+    build: .
+    image: yams-server:local
+    ports:
+      - "${YAMS_HTTP_PORT:-8080}:8080"
+    environment:
+      YAMS_GAME_IDLE_TIMEOUT: ${YAMS_GAME_IDLE_TIMEOUT:-24h}
+      YAMS_EVICTION_INTERVAL: ${YAMS_EVICTION_INTERVAL:-1h}
+      # Extra JVM flags, read by the launcher, e.g. "-Xmx256m".
+      JAVA_OPTS: ${JAVA_OPTS:-}
+    restart: unless-stopped

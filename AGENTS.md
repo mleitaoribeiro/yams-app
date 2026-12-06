@@ -65,6 +65,9 @@ Exact scoring per category is defined in
 | Formatting     | scalafmt (sbt-scalafmt)                     | 3.11.5 (plugin 2.6.2) |
 | Linting        | scalafix (sbt-scalafix)                     | 0.14.10   |
 | Compiler flags | sbt-tpolecat                                | 0.5.7     |
+| Hot restart    | sbt-revolver                                | 0.10.0    |
+| Packaging      | sbt-native-packager (`server/stage`)        | 1.11.1    |
+| Container      | Docker (Zulu JDK 21 build, Zulu JRE 21 run) | —         |
 
 Rules:
 - Pin every version in `project/Dependencies.scala`. No version ranges, no `latest`.
@@ -89,7 +92,10 @@ modules/
     src/main/resources/     # logback.xml, application defaults
     src/test/scala/yams/server/...
 docs/
+  getting-started.md        # local setup and a curl walkthrough
   superpowers/specs/        # design documents
+Dockerfile                  # two-stage image: sbt server/stage, then a JRE runtime
+compose.yaml                # local run: docker compose up --build
 ```
 
 Dependency direction is one-way: `server` → `core`. `core` depends on **cats-core only**
@@ -111,6 +117,8 @@ sbt test                    # all tests
 sbt core/test               # domain tests only (fast)
 sbt "server/run"            # start the server
 sbt "~server/reStart"       # hot restart on change (sbt-revolver)
+sbt server/stage            # runnable app in modules/server/target/universal/stage
+docker compose up --build   # build the image and run it on localhost:8080
 sbt scalafmtAll scalafmtSbt # format code and build files
 sbt "scalafixAll"           # apply lint rewrites
 sbt check                   # CI gate: format check + scalafix --check + test (alias in build.sbt)

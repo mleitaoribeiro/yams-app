@@ -1,36 +1,99 @@
 # yams-app
-A simple application to register and track your scores while you play Yams.
 
-## Running
+A digital score sheet for **Yams**, the five-dice game. Players still roll real dice at the table. The app
+records scores, enforces the rules and computes totals. Every player joins a shared game from their own
+phone and sees each score update live.
 
-Tooling is installed with [SDKMAN!](https://sdkman.io):
+This repository is the **backend**: a Scala 3 HTTP + WebSocket service. The Portuguese frontend is built
+separately. The backend only returns stable machine codes, which the frontend translates.
+
+## Quick start
+
+With Docker:
 
 ```bash
-sdk install java 21.0.13.0+9-zulu
-sdk install sbt 1.13.1
+docker compose up --build
 ```
 
-Start the server (in-memory, everything is lost on restart):
+With sbt (JDK 21 and sbt 1.13.1, see below):
 
 ```bash
 sbt server/run
 ```
 
-Configuration comes from environment variables; all are optional:
+Either way, the API is at `http://localhost:8080/api/v1`. **[docs/getting-started.md](docs/getting-started.md)**
+has the full setup, configuration, a walkthrough of a two-player game with `curl`, and troubleshooting.
 
-| Variable                 | Default   | Meaning                                                    |
-|--------------------------|-----------|------------------------------------------------------------|
-| `YAMS_HTTP_HOST`         | `0.0.0.0` | Interface to bind                                          |
-| `YAMS_HTTP_PORT`         | `8080`    | Port to listen on                                          |
-| `YAMS_GAME_IDLE_TIMEOUT` | `24h`     | A game nobody wrote to for this long is evicted            |
-| `YAMS_EVICTION_INTERVAL` | `1h`      | How often idle games are looked for                        |
+## Features
 
-Durations are a number and a unit, e.g. `90s`, `30m`, `24h`, and must be positive; the server refuses to
-start otherwise.
+- Create a game, share its six-character join code, and let others join from their phones.
+- Score each category with rule checks: allowed points per box, no box filled twice, turn order, crossing
+  a box out with 0.
+- Upper-section bonus, extra Yams (+50, another box set to 0), totals and ranking computed for you.
+- Undo the most recent action, guarded so a stale screen cannot undo someone else's move.
+- Live updates over WebSocket: every player receives the full game snapshot after each change.
+- Printable final result (`Accept: text/plain`).
+- Idle games are evicted automatically. State is in memory, so nothing survives a restart.
 
-The API lives under `/api/v1`. Creating (`POST /games`) or joining (`POST /games/join`) a game returns a
-`playerToken`; every other REST call must send it in the `X-Player-Token` header, otherwise it is refused
-with `401 UNAUTHORIZED`:
+## Tech stack
+
+Scala 3.9 · sbt 1.13 · JDK 21 (Azul Zulu) · cats-effect 3 · fs2 · http4s 0.23 (Ember) · circe ·
+ciris · log4cats + logback · munit + ScalaCheck. Exact versions are pinned in
+[`project/Dependencies.scala`](project/Dependencies.scala) and listed in [`AGENTS.md`](AGENTS.md).
+
+## Project layout
+
+```
+modules/
+  core/     pure domain: rules, scoring, game state machine (depends on cats-core only)
+  server/   http4s routes, WebSocket, JSON codecs, config, wiring
+docs/
+  getting-started.md        local setup
+  superpowers/specs/        design spec, including the game rules (source of truth for scoring)
+  superpowers/plans/        implementation plan
+Dockerfile, compose.yaml    container build and local run
+```
+
+## Configuration
+
+Read from environment variables at startup. All are optional:
+
+| Variable                 | Default   | Meaning                                         |
+|--------------------------|-----------|-------------------------------------------------|
+| `YAMS_HTTP_HOST`         | `0.0.0.0` | Interface to bind                               |
+| `YAMS_HTTP_PORT`         | `8080`    | Port to listen on                               |
+| `YAMS_GAME_IDLE_TIMEOUT` | `24h`     | A game nobody wrote to for this long is evicted |
+| `YAMS_EVICTION_INTERVAL` | `1h`      | How often idle games are looked for             |
+
+Durations are a number and a unit, e.g. `90s`, `30m`, `24h`, and must be positive. The server refuses to
+start otherwise. Under Docker Compose, `YAMS_HTTP_PORT` is the published host port, and `JAVA_OPTS` passes
+extra JVM flags.
+
+## API
+
+All paths are under `/api/v1`. JSON fields are `camelCase`. Categories are `UPPER_SNAKE_CASE`: `ONES` …
+`SIXES`, `THREE_OF_A_KIND`, `FOUR_OF_A_KIND`, `FULL_HOUSE`, `SMALL_STRAIGHT`, `LARGE_STRAIGHT`, `YAMS`,
+`CHANCE`.
+
+| Method | Path                         | Body                                  | Returns                          |
+|--------|------------------------------|---------------------------------------|----------------------------------|
+| POST   | `/games`                     | `{playerName}`                        | `201` ids + `playerToken`        |
+| POST   | `/games/join`                | `{joinCode, playerName}`              | `200` ids + `playerToken`        |
+| POST   | `/games/{gameId}/start`      | none (host only)                      | game snapshot                    |
+| GET    | `/games/{gameId}`            | none                                  | game snapshot                    |
+| POST   | `/games/{gameId}/scores`     | `{playerId, category, points}`        | game snapshot                    |
+| POST   | `/games/{gameId}/extra-yams` | `{playerId, crossOut}`                | game snapshot                    |
+| POST   | `/games/{gameId}/undo`       | `{playerId}`                          | game snapshot                    |
+| GET    | `/games/{gameId}/result`     | none (finished games)                 | ranking + sheets, or plain text  |
+| GET    | `/games/{gameId}/live`       | WebSocket, `?token=<playerToken>`     | a snapshot after every change    |
+
+**Authentication.** Creating or joining returns a `playerToken`. Every other REST call must send it in the
+`X-Player-Token` header, or it is refused with `401 UNAUTHORIZED`. The WebSocket takes it as the `token`
+query parameter, because browsers cannot set headers on WebSocket requests.
+
+**Stale screens.** `scores` and `extra-yams` name the player whose turn the sender sees. `undo` names the
+player of the most recent action the sender sees. If the game moved on in the meantime, the request is
+refused with `409 STALE_TURN` instead of changing someone else's sheet.
 
 ```bash
 curl -X POST localhost:8080/api/v1/games/$GAME_ID/scores \
@@ -38,12 +101,34 @@ curl -X POST localhost:8080/api/v1/games/$GAME_ID/scores \
   -d '{"playerId":"'$CURRENT_PLAYER_ID'","category":"FULL_HOUSE","points":25}'
 ```
 
-`scores` and `extra-yams` name the player whose turn the sender sees, and `POST /games/{gameId}/undo` names
-the player of the most recent action the sender sees, e.g. `{"playerId":"..."}`. If the game moved on in the
-meantime the request is refused with `409 STALE_TURN` instead of changing someone else's sheet. Errors
-always have the body `{"code":"...","details":{...}}`; request bodies are limited to 16 KiB.
+### Errors
 
-When a game is finished, `GET /api/v1/games/{gameId}/result` returns the ranking and every sheet as JSON,
-or a printable table when called with `Accept: text/plain`. Live updates are served over WebSocket at
-`/api/v1/games/{gameId}/live?token=<playerToken>` (a query parameter, because browsers cannot set headers on
-WebSocket requests).
+Every error has the body `{"code": "...", "details": {...}}`. Request bodies are limited to 16 KiB.
+
+| Status | Codes |
+|--------|-------|
+| 400 | `INVALID_REQUEST` (malformed JSON or field, with `details.reason`), `INVALID_PLAYER_NAME`, `INVALID_JOIN_CODE` |
+| 401 | `UNAUTHORIZED`, `UNKNOWN_PLAYER` |
+| 403 | `NOT_HOST` |
+| 404 | `UNKNOWN_GAME`, `NOT_FOUND` |
+| 409 | `STALE_TURN`, `CATEGORY_ALREADY_FILLED`, `NAME_TAKEN`, `GAME_FULL`, `GAME_ALREADY_STARTED`, `GAME_NOT_STARTED`, `GAME_FINISHED`, `GAME_NOT_FINISHED`, `NOTHING_TO_UNDO` |
+| 413 | `PAYLOAD_TOO_LARGE` |
+| 422 | `INVALID_POINTS` (with `details.category` and `details.value`), `EXTRA_YAMS_NOT_ALLOWED` |
+| 500 | `INTERNAL_ERROR` (logged on the server; no internals in the body) |
+
+## Development
+
+```bash
+sbt test                    # all tests
+sbt core/test               # domain tests only (fast)
+sbt "~server/reStart"       # restart the server on every change
+sbt scalafmtAll scalafmtSbt # format code and build files
+sbt scalafixAll             # apply lint rewrites
+sbt check                   # CI gate: format check + scalafix --check + tests
+```
+
+Warnings are errors. Run `sbt check` before every commit. Coding conventions, the domain vocabulary,
+error handling and the definition of done are in **[AGENTS.md](AGENTS.md)**. Read it before contributing.
+
+Branches are `feature/<name>` or `fix/<name>`, cut from `main`. Use small commits with an imperative
+subject.

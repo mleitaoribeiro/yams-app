@@ -13,3 +13,7 @@ target/
 .idea/
 .vscode/
 metals.sbt
+.claude/settings.json
+
+# local docker compose overrides
+.env
