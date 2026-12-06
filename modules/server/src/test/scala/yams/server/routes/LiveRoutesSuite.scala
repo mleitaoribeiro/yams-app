@@ -5,6 +5,7 @@ import yams.server.*
 
 import cats.effect.Clock
 import cats.effect.IO
+import cats.effect.Ref
 import cats.effect.testkit.TestControl
 import cats.syntax.all.*
 import io.circe.Json
@@ -16,6 +17,7 @@ import org.http4s.server.websocket.WebSocketBuilder2
 import munit.CatsEffectSuite
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
+import scala.concurrent.duration.*
 
 class LiveRoutesSuite extends CatsEffectSuite:
 
@@ -42,6 +44,10 @@ class LiveRoutesSuite extends CatsEffectSuite:
     case _: Game.Lobby      => false
     case _: Game.Finished   => false
 
+  private def isFinished(game: Game): Boolean = game match
+    case _: Game.Finished                   => true
+    case _: Game.Lobby | _: Game.InProgress => false
+
   test("late subscriber receives current snapshot first"):
     for
       svc        <- makeService
@@ -51,7 +57,7 @@ class LiveRoutesSuite extends CatsEffectSuite:
       first      <- live.take(1).compile.toList
     yield assertEquals(first.map(isInProgressWith(_, 1)), List(true))
 
-  test("two subscribers both receive the snapshot after a score"):
+  test("two subscribers both receive the same snapshot after a score"):
     TestControl.executeEmbed:
       for
         svc        <- makeService
@@ -60,12 +66,47 @@ class LiveRoutesSuite extends CatsEffectSuite:
         liveB      <- ok(svc.live(ana.gameId, bea.token))
         readA      <- liveA.filter(isInProgressWith(_, 1)).take(1).compile.toList.start
         readB      <- liveB.filter(isInProgressWith(_, 1)).take(1).compile.toList.start
-        _          <- ok(svc.score(ana.gameId, ana.token, ana.playerId, Category.Ones, 3))
+        scored     <- ok(svc.score(ana.gameId, ana.token, ana.playerId, Category.Ones, 3))
         a          <- readA.joinWithNever
         b          <- readB.joinWithNever
       yield
-        assertEquals(a.size, 1)
-        assertEquals(b.size, 1)
+        assertEquals(a, List(scored))
+        assertEquals(b, List(scored))
+
+  test("two subscribers converge on the final state under concurrent writes"):
+    TestControl.executeEmbed:
+      for
+        svc        <- makeService
+        (ana, bea) <- startedGame(svc)
+        seenA      <- Ref[IO].of(Option.empty[Game])
+        seenB      <- Ref[IO].of(Option.empty[Game])
+        liveA      <- ok(svc.live(ana.gameId, ana.token))
+        liveB      <- ok(svc.live(ana.gameId, bea.token))
+        _          <- liveA.evalMap(g => seenA.set(Some(g))).compile.drain.start
+        _          <- liveB.evalMap(g => seenB.set(Some(g))).compile.drain.start
+        // Both phones enter every turn at once: exactly one wins, the other is told the turn moved on.
+        outcomes <- Category.values.toList.flatTraverse(c =>
+          List(ana.playerId, bea.playerId).flatTraverse(forPlayer =>
+            List(ana.token, bea.token).parTraverse(t => svc.score(ana.gameId, t, forPlayer, c, 0))
+          )
+        )
+        _    <- IO.sleep(1.second) // lets both subscribers drain under the virtual clock
+        last <- ok(svc.view(ana.gameId, ana.token))
+        a    <- seenA.get
+        b    <- seenB.get
+      yield
+        assertEquals(outcomes.count(_.isRight), 2 * Category.values.length)
+        // The loser of the very last turn finds the game already finished.
+        assertEquals(
+          outcomes.collect { case Left(e) => e }.groupMapReduce(identity)(_ => 1)(_ + _),
+          Map[AppError, Int](
+            AppError.Domain(DomainError.StaleTurn)    -> (2 * Category.values.length - 1),
+            AppError.Domain(DomainError.GameFinished) -> 1,
+          ),
+        )
+        assert(isFinished(last), last.toString)
+        assertEquals(a, Some(last))
+        assertEquals(b, Some(last))
 
   test("a subscriber that never reads does not block scoring"):
     TestControl.executeEmbed:
