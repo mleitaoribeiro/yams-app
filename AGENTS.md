@@ -141,6 +141,22 @@ rewrite.imports.sort = scalastyle
 rewrite.imports.groups = [["yams\\..*"], ["cats\\..*", "fs2\\..*", "org\\.http4s\\..*", "io\\.circe\\..*"], [".*"]]
 docstrings.style = Asterisk
 trailingCommas = multiple
+
+# The sbt meta-build is Scala 2.12: keep braces and the old syntax there.
+fileOverride {
+  "glob:**/project/**.scala" {
+    runner.dialect = scala212
+    rewrite.scala3.convertToNewSyntax = false
+    rewrite.scala3.removeOptionalBraces = false
+    rewrite.scala3.insertEndMarkerMinLines = 0
+  }
+  "glob:**/*.sbt" {
+    runner.dialect = sbt1
+    rewrite.scala3.convertToNewSyntax = false
+    rewrite.scala3.removeOptionalBraces = false
+    rewrite.scala3.insertEndMarkerMinLines = 0
+  }
+}
 ```
 
 `.scalafix.conf`:
@@ -159,6 +175,8 @@ OrganizeImports.removeUnused = true
 OrganizeImports.targetDialect = Scala3
 ```
 
+The sbt meta-build (`project/*.scala`, `*.sbt`) is Scala 2.12 syntax, hence the `fileOverride`.
+The build sets `tpolecatDefaultOptionsMode := CiMode` for everyone, so warnings are errors locally too.
 Never hand-format; run the formatter. Formatting-only changes go in their own commit.
 
 ## 8. Scala 3 style
