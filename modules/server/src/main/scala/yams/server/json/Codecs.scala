@@ -49,4 +49,7 @@ object Codecs:
     Encoder.AsObject.derived[LastActionView].mapJsonObject(_.filter((_, v) => !v.isNull))
 
   given Encoder[GameView] = Encoder.AsObject.derived
+
+  given Encoder[StandingView]   = Encoder.AsObject.derived
+  given Encoder[ResultResponse] = Encoder.AsObject.derived
 end Codecs

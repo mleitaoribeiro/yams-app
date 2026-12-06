@@ -45,6 +45,8 @@ class GameRoutesSuite extends CatsEffectSuite:
         res.bodyText.compile.string.map(s => (res.status, parse(s).getOrElse(Json.Null)))
       )
 
+    def raw(req: Request[IO]): IO[Response[IO]] = app.run(req)
+
     def raw(path: String, token: Option[String], text: String): IO[(Status, Json)] =
       val base = Request[IO](Method.POST, Uri.unsafeFromString(Base + path)).withEntity(text)
       val req  = token.fold(base)(t => base.putHeaders(Header.Raw(ci"X-Player-Token", t)))
@@ -370,6 +372,71 @@ class GameRoutesSuite extends CatsEffectSuite:
       p <- started
       r <- p.app.call(Method.POST, s"/games/${p.gameId}/undo", Some(p.ana._2))
     yield assertEquals(code(r), (Status.Conflict, "NOTHING_TO_UNDO"))
+
+  /** Both players fill every box: Ana with the highest allowed score, Bea with zeros. */
+  private def finishedGame: IO[Players] =
+    started.flatTap(p =>
+      Category.values.toList.traverse_(cat =>
+        score(p, p.ana._2, p.ana._1, catName(cat), Json.fromInt(Points.allowed(cat).max)) *>
+          score(p, p.bea._2, p.bea._1, catName(cat), Json.fromInt(0))
+      )
+    )
+
+  /** The raw response of `GET /games/{id}/result`, with an optional `Accept` header. */
+  private def resultResponse(p: Players, accept: Option[String]): IO[(Status, Option[String], String)] =
+    val base = Request[IO](Method.GET, Uri.unsafeFromString(s"$Base/games/${p.gameId}/result"))
+      .putHeaders(Header.Raw(ci"X-Player-Token", p.bea._2))
+    val req = accept.fold(base)(a => base.putHeaders(Header.Raw(ci"Accept", a)))
+    p.app.raw(req).flatMap(res =>
+      res.bodyText.compile.string.map(s =>
+        (res.status, res.headers.get(ci"Content-Type").map(_.head.value), s)
+      )
+    )
+
+  test("GET result is JSON by default: standings and sheets"):
+    for
+      p <- finishedGame
+      r <- resultResponse(p, None)
+    yield
+      assertEquals(r._1, Status.Ok)
+      assert(r._2.exists(_.startsWith("application/json")), r._2.toString)
+      val body = parse(r._3).getOrElse(fail(r._3))
+      assertEquals(
+        body.hcursor.downField("standings").as[Json],
+        Right(
+          json(
+            s"""[{"place":1,"playerId":"${p.ana._1}","name":"Ana","total":357},
+               |{"place":2,"playerId":"${p.bea._1}","name":"Bea","total":0}]""".stripMargin
+          )
+        ),
+      )
+      assertEquals(
+        body.hcursor.downField("sheets").downN(0).downField("total").as[Int],
+        Right(357),
+      )
+      assertEquals(body.hcursor.downField("sheets").as[List[Json]].map(_.size), Right(2))
+
+  test("GET result with Accept text/plain is the printable table"):
+    for
+      p <- finishedGame
+      r <- resultResponse(p, Some("text/plain"))
+    yield
+      assertEquals(r._1, Status.Ok)
+      assertEquals(r._2, Some("text/plain; charset=UTF-8"))
+      assert(r._3.startsWith(s"YAMS - FINAL RESULT\nGame ${p.code}\n"), r._3)
+      assert(r._3.contains("Total  "), r._3)
+
+  test("GET result with any other Accept is JSON"):
+    for
+      p <- finishedGame
+      r <- resultResponse(p, Some("application/json"))
+    yield assert(r._2.exists(_.startsWith("application/json")), r._2.toString)
+
+  test("GAME_NOT_FINISHED 409 when the result is requested too early"):
+    for
+      p <- started
+      r <- p.app.call(Method.GET, s"/games/${p.gameId}/result", Some(p.ana._2))
+    yield assertEquals(code(r), (Status.Conflict, "GAME_NOT_FINISHED"))
 
   test("GAME_NOT_FINISHED maps to 409"):
     val r = ErrorMapping.toResponse(AppError.Domain(DomainError.GameNotFinished))

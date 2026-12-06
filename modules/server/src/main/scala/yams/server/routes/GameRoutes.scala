@@ -15,6 +15,8 @@ import io.circe.parser
 import org.http4s.*
 import org.http4s.circe.CirceEntityEncoder.*
 import org.http4s.dsl.io.*
+import org.http4s.headers.`Content-Type`
+import org.http4s.headers.Accept
 
 import java.util.UUID
 import org.typelevel.ci.*
@@ -43,6 +45,8 @@ object GameRoutes:
       member(req, id)((game, token) => service.start(game, token).map(snapshot))
     case req @ GET -> Root / "api" / "v1" / "games" / id =>
       member(req, id)((game, token) => service.view(game, token).map(snapshot))
+    case req @ GET -> Root / "api" / "v1" / "games" / id / "result" =>
+      member(req, id)((game, token) => service.result(game, token).map(result(wantsText(req))))
     case req @ POST -> Root / "api" / "v1" / "games" / id / "scores" =>
       member(req, id): (game, token) =>
         decode[ScoreRequest](req).flatMap:
@@ -69,6 +73,27 @@ object GameRoutes:
 
   private def snapshot(result: Either[AppError, Game]): Response[IO] =
     result.fold(ErrorMapping.toResponse, g => Response[IO](Status.Ok).withEntity(GameView.from(g)))
+
+  /** Only a finished game has a result; the other states cannot come out of a successful `result`. */
+  private def result(asText: Boolean)(outcome: Either[AppError, (Game, List[Standing])]): Response[IO] =
+    outcome match
+      case Left(e)                         => ErrorMapping.toResponse(e)
+      case Right((game: Game.Finished, s)) =>
+        if asText then
+          Response[IO](Status.Ok)
+            .withEntity(ResultText.render(game, s))(using EntityEncoder.stringEncoder[IO])
+            .withContentType(`Content-Type`(MediaType.text.plain, Charset.`UTF-8`))
+        else Response[IO](Status.Ok).withEntity(ResultResponse.from(game, s))
+      case Right((_: Game.Lobby | _: Game.InProgress, _)) =>
+        ErrorMapping.toResponse(AppError.Domain(DomainError.GameNotFinished))
+
+  /** True when the client asked for `text/plain` (or `text/*`); `*/*` and anything else get JSON. */
+  private def wantsText(req: Request[IO]): Boolean =
+    req.headers
+      .get[Accept]
+      .exists(_.values.exists(r =>
+        r.mediaRange.mainType == "text" && r.mediaRange.satisfiedBy(MediaType.text.plain)
+      ))
 
   private def joined(status: Status)(result: Either[AppError, Joined]): Response[IO] =
     result.fold(
