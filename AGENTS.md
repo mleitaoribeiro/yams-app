@@ -34,8 +34,8 @@ Use these names in code. The Portuguese column is what the frontend shows.
 | `ThreeOfAKind`   | Triângulo             | Three equal dice; scores all five dice   |
 | `FourOfAKind`    | Quadrado              | Four equal dice; scores all five dice    |
 | `FullHouse`      | Full House            | Three of a kind + a pair                 |
-| `SmallStraight`  | Small straight        | Four consecutive values                  |
-| `LargeStraight`  | Large straight        | Five consecutive values                  |
+| `SmallStraight`  | Pequena sequência     | Four consecutive values                  |
+| `LargeStraight`  | Grande sequência      | Five consecutive values                  |
 | `Yams`           | Yams                  | All five dice the same                   |
 | `Chance`         | Chance                | Any dice                                 |
 | `ExtraYams`      | Yams extra            | Second Yams: +50, another box set to 0   |
