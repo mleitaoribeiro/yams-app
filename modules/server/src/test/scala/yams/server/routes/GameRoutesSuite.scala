@@ -448,14 +448,14 @@ class GameRoutesSuite extends CatsEffectSuite:
         body.hcursor.downField("standings").as[Json],
         Right(
           json(
-            s"""[{"place":1,"playerId":"${p.ana._1}","name":"Ana","total":357},
+            s"""[{"place":1,"playerId":"${p.ana._1}","name":"Ana","total":375},
                |{"place":2,"playerId":"${p.bea._1}","name":"Bea","total":0}]""".stripMargin
           )
         ),
       )
       assertEquals(
         body.hcursor.downField("sheets").downN(0).downField("total").as[Int],
-        Right(357),
+        Right(375),
       )
       assertEquals(body.hcursor.downField("sheets").as[List[Json]].map(_.size), Right(2))
 

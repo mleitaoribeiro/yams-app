@@ -16,8 +16,8 @@ class ResultTextSuite extends FunSuite:
   private val bea = player(2, "Bea")
 
   /**
-   * Ana opens with a Yams worth 50, uses the extra Yams on Ones and takes the best score everywhere else; Bea
-   * takes the second-lowest allowed score in every box.
+   * Ana opens with a Yams worth 50, uses the extra Yams on Ones and takes the highest allowed score
+   * everywhere else; Bea takes the second-lowest allowed score in every box.
    */
   private val finished: Game.Finished = finishedGame(ana, bea)
 
@@ -42,8 +42,8 @@ class ResultTextSuite extends FunSuite:
         |Game ABCDEF
         |
         |Place  Player  Total
-        |    1  Ana       402
-        |    2  Bea       178
+        |    1  Ana       420
+        |    2  Bea       181
         |
         |Box              Ana  Bea
         |Ones               0    1
@@ -54,16 +54,16 @@ class ResultTextSuite extends FunSuite:
         |Sixes             30    6
         |Upper total      100   21
         |Bonus             35    0
-        |Three of a kind   18    3
-        |Four of a kind    24    4
+        |Three of a kind   30    5
+        |Four of a kind    30    5
         |Full house        25   25
         |Small straight    30   30
         |Large straight    40   40
         |Yams              50   50
         |Chance            30    5
         |Extra Yams        50    0
-        |Lower total      267  157
-        |Total            402  178
+        |Lower total      285  160
+        |Total            420  181
         |""".stripMargin
     assertEquals(ResultText.render(finished, standings), expected)
 
@@ -76,7 +76,7 @@ class ResultTextSuite extends FunSuite:
     val lines = ResultText.render(game, ok(game.ranking)).linesIterator.toList
     assertEquals(
       lines.slice(3, 6),
-      List("Place  Player  Total", "    1  João      402", "    2  Bea       178"),
+      List("Place  Player  Total", "    1  João      420", "    2  Bea       181"),
     )
     assertEquals(lines.slice(7, 9), List("Box              João  Bea", "Ones                0    1"))
 end ResultTextSuite

@@ -31,8 +31,8 @@ Use these names in code. The Portuguese column is what the frontend shows.
 | `Category`       | Casa                  | One box on the sheet                     |
 | `Ones` … `Sixes` | 1 … 6                 | Upper section                            |
 | `UpperBonus`     | Bónus                 | Derived, never entered directly          |
-| `ThreeOfAKind`   | Triângulo             | Three dice of the same value             |
-| `FourOfAKind`    | Quadrado              | Four dice of the same value              |
+| `ThreeOfAKind`   | Triângulo             | Three equal dice; scores all five dice   |
+| `FourOfAKind`    | Quadrado              | Four equal dice; scores all five dice    |
 | `FullHouse`      | Full House            | Three of a kind + a pair                 |
 | `SmallStraight`  | Small straight        | Four consecutive values                  |
 | `LargeStraight`  | Large straight        | Five consecutive values                  |
