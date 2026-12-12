@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ConnectionBanner } from './components/ConnectionBanner'
+import { ConfirmDialog } from './components/ConfirmDialog'
 import { Toast } from './components/Toast'
 import { useT } from './i18n/I18n'
 import { errorKey } from './i18n/errors'
@@ -39,10 +40,9 @@ export default function App() {
   const { t, categoryName } = useT()
   const game = useOnlineGame()
   const offline = useOfflineGame()
-  // Offline play resumes straight into a saved game, unless an online game was open too.
-  const [offlineScreen, setOfflineScreen] = useState<'setup' | 'play' | null>(() =>
-    offline.saved && game.state.session === null ? 'play' : null,
-  )
+  // Home always comes first, so a saved offline game can be continued or abandoned from there.
+  const [offlineScreen, setOfflineScreen] = useState<'setup' | 'play' | null>(null)
+  const [confirmNewOffline, setConfirmNewOffline] = useState(false)
   const online = useIsOnline()
   const { state } = game
   // Read once: the link's code only pre-fills the first join form; the address bar is left alone.
@@ -89,7 +89,11 @@ export default function App() {
   }
   if (offlineScreen === 'play' && offline.view !== null) {
     const offlineError =
-      offline.error === null ? null : t(errorKey(offline.error), { category: '' })
+      offline.error === null
+        ? null
+        : t(errorKey(offline.error), {
+            category: offline.errorCategory === null ? '' : categoryName(offline.errorCategory),
+          })
     const newGame = () => {
       offline.clear()
       setOfflineScreen(null)
@@ -141,11 +145,26 @@ export default function App() {
   if (session === null || view === null || otherGameLink) {
     const message = state.gone && !goneDismissed ? t('home.gameGone') : (errorText ?? undefined)
     return (
+      <>
+      {confirmNewOffline && (
+        <ConfirmDialog
+          text={t('home.newOffline.confirm')}
+          yesLabel={t('home.newOffline.yes')}
+          noLabel={t('undo.no')}
+          onYes={() => {
+            offline.clear()
+            setConfirmNewOffline(false)
+            setOfflineScreen('setup')
+          }}
+          onNo={() => setConfirmNewOffline(false)}
+        />
+      )}
       <Home
         online={online}
         initialCode={initialCode}
         offlineSaved={offline.saved}
         onOffline={() => setOfflineScreen(offline.saved ? 'play' : 'setup')}
+        onNewOffline={() => setConfirmNewOffline(true)}
         message={message}
         onDismissMessage={() => {
           setGoneDismissed(true)
@@ -154,6 +173,7 @@ export default function App() {
         onCreate={(name) => void enter(() => game.create(name))}
         onJoin={(code, name) => void enter(() => game.join(code, name))}
       />
+      </>
     )
   }
 

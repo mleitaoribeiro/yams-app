@@ -11,21 +11,9 @@ interface Props {
 
 const MAX_PLAYERS = 20
 
+/** Only the name errors can come from the setup; anything else is a bug and reads as an invalid name. */
 function messageKey(error: EngineError): keyof Messages {
-  switch (error) {
-    case 'NAME_TAKEN':
-      return 'setup.nameTaken'
-    case 'GAME_FULL':
-      return 'setup.tooMany'
-    case 'INVALID_PLAYER_NAME':
-      return 'setup.nameInvalid'
-    case 'INVALID_POINTS':
-    case 'CATEGORY_ALREADY_FILLED':
-    case 'EXTRA_YAMS_NOT_ALLOWED':
-    case 'GAME_FINISHED':
-    case 'NOTHING_TO_UNDO':
-      return 'setup.nameInvalid'
-  }
+  return error === 'NAME_TAKEN' ? 'setup.nameTaken' : error === 'GAME_FULL' ? 'setup.tooMany' : 'setup.nameInvalid'
 }
 
 /** Offline setup: build the list of players (in turn order) and start. */

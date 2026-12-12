@@ -48,3 +48,28 @@ test('a corrupt save is ignored and blocked storage does not crash', () => {
   expect(result.current.saved).toBe(true)
   set.mockRestore()
 })
+
+test('a save that parses but cannot be rendered is discarded', () => {
+  localStorage.setItem('yams.offline', '{"players":[{"id":"p1","name":"A"}],"sheets":{},"current":0}')
+  expect(renderHook(() => useOfflineGame()).result.current.saved).toBe(false)
+})
+
+test('a save that is not JSON is discarded', () => {
+  localStorage.setItem('yams.offline', 'not json{')
+  expect(renderHook(() => useOfflineGame()).result.current.saved).toBe(false)
+})
+
+test('a throwing getItem does not crash', () => {
+  const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new Error('blocked')
+  })
+  expect(renderHook(() => useOfflineGame()).result.current.saved).toBe(false)
+  get.mockRestore()
+})
+
+test('a refused score remembers its box for the message', async () => {
+  const { result } = renderHook(() => useOfflineGame())
+  act(() => void result.current.start(['Ana']))
+  await act(() => result.current.actions.score('CHANCE', 3))
+  expect(result.current.errorCategory).toBe('CHANCE')
+})

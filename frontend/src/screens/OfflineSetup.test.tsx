@@ -40,13 +40,14 @@ test('refuses blank, 21-character and duplicate names', async () => {
   expect(screen.getAllByRole('listitem')).toHaveLength(1)
 })
 
-test('moves, removes and starts with the names in order', async () => {
+test('moves, removes and starts trimmed with the names in order', async () => {
   const onStart = setup()
   await add(' Ana ')
   await add('Bruno')
   await userEvent.click(screen.getByRole('button', { name: 'Subir Bruno' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Remover Ana' }))
+  await add('Dora')
+  await userEvent.click(screen.getByRole('button', { name: 'Remover Dora' }))
   await add('Carla')
   await userEvent.click(screen.getByRole('button', { name: 'Começar' }))
-  expect(onStart).toHaveBeenCalledWith(['Bruno', 'Carla'])
+  expect(onStart).toHaveBeenCalledWith(['Bruno', 'Ana', 'Carla'])
 })

@@ -10,6 +10,8 @@ interface HomeProps {
   onCreate(name: string): void
   onJoin(code: string, name: string): void
   onOffline(): void
+  /** Offered next to "continue" so a saved offline game can be abandoned. */
+  onNewOffline?(): void
   offlineSaved: boolean
   online: boolean
   initialCode: string | null
@@ -42,6 +44,7 @@ export function Home({
   onCreate,
   onJoin,
   onOffline,
+  onNewOffline,
   offlineSaved,
   online,
   initialCode,
@@ -123,6 +126,11 @@ export function Home({
         <button type="button" className="btn secondary" onClick={onOffline}>
           {offlineSaved ? t('home.continueOffline') : t('home.offline')}
         </button>
+        {offlineSaved && onNewOffline && (
+          <button type="button" className="btn secondary" onClick={onNewOffline}>
+            {t('home.newOffline')}
+          </button>
+        )}
       </form>
     </main>
   )
