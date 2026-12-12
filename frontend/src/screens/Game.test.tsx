@@ -54,6 +54,18 @@ const openEntry = () => {
 }
 
 describe('Game', () => {
+  it('lets an online player leave the game', () => {
+    const onLeave = vi.fn()
+    render(ui({ view: inProgressView(), actions: fakeActions(), me: 'p-bruno', code: 'K7Q2MX', onLeave }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sair do jogo' }))
+    expect(onLeave).toHaveBeenCalledTimes(1)
+  })
+
+  it('has no leave button without a handler (offline uses Início)', () => {
+    render(ui({ view: inProgressView(), actions: fakeActions() }))
+    expect(screen.queryByRole('button', { name: 'Sair do jogo' })).toBeNull()
+  })
+
   it('shows the header pill for me and for others, and the code', () => {
     const { rerender } = render(
       ui({

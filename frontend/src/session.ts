@@ -3,6 +3,10 @@ export interface Session {
   gameId: string
   playerId: string
   playerToken: string
+  /** Only stored once the player has left the screen: what Home shows on "Voltar ao jogo". */
+  joinCode?: string
+  /** The player left the screen but is still in the game; a reload shows Home, not the game. */
+  left?: boolean
 }
 
 const KEY = 'yams.session'
@@ -15,11 +19,15 @@ export function loadSession(): Session | null {
     if (raw === null) return null
     const v: unknown = JSON.parse(raw)
     if (typeof v !== 'object' || v === null) return null
-    const { gameId, playerId, playerToken } = v as Record<string, unknown>
+    const { gameId, playerId, playerToken, joinCode, left } = v as Record<string, unknown>
     if (typeof gameId !== 'string' || typeof playerId !== 'string' || typeof playerToken !== 'string') {
       return null
     }
-    return { gameId, playerId, playerToken }
+    const session: Session = { gameId, playerId, playerToken }
+    if (typeof joinCode === 'string') session.joinCode = joinCode
+    // Without a code Home has nothing to offer, so such a session counts as not left (back in the game).
+    if (left === true && typeof joinCode === 'string') session.left = true
+    return session
   } catch {
     return null
   }

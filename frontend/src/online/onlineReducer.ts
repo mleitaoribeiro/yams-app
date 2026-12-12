@@ -27,6 +27,10 @@ export type OnlineEvent =
   | { type: 'live'; status: LiveStatus }
   | { type: 'gone' }
   | { type: 'dismissError' }
+  /** The player left the screen but stays in the game: same session, marked left. */
+  | { type: 'exit'; session: Session }
+  /** The player went back to the game they left. */
+  | { type: 'resume'; session: Session }
   | { type: 'leave' }
 
 export const initialOnlineState = (session: Session | null): OnlineState => ({
@@ -53,6 +57,8 @@ function toError(error: ApiError): NonNullable<OnlineState['error']> {
 export function onlineReducer(s: OnlineState, e: OnlineEvent): OnlineState {
   switch (e.type) {
     case 'joined':
+    case 'exit':
+    case 'resume':
       return { ...initialOnlineState(e.session) }
     case 'view':
       // A view that is no longer finished (undo) makes the stored result stale.

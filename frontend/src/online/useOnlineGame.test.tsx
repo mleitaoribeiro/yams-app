@@ -293,6 +293,43 @@ describe('useOnlineGame', () => {
     expect(socket?.closed).toBe(true)
   })
 
+  it('exit closes the socket but keeps the session, marked left with the join code', async () => {
+    m.getGame.mockResolvedValue(inProgressView())
+    const { result } = renderHook(() => useOnlineGame())
+    await waitFor(() => expect(result.current.state.view).not.toBeNull())
+    act(() => result.current.exit())
+    expect(FakeSocket.instances[0]?.closed).toBe(true)
+    expect(result.current.state.view).toBeNull()
+    expect(result.current.state.session).toEqual({ ...stored, joinCode: 'K7Q2MX', left: true })
+    expect(JSON.parse(localStorage.getItem('yams.session') ?? 'null')).toEqual({
+      ...stored,
+      joinCode: 'K7Q2MX',
+      left: true,
+    })
+  })
+
+  it('does not connect while the stored session is left, and resume connects and shows the game now', async () => {
+    localStorage.setItem('yams.session', JSON.stringify({ ...stored, joinCode: 'K7Q2MX', left: true }))
+    m.getGame.mockResolvedValue(inProgressView({ currentPlayerId: 'p-bruno' }))
+    const { result } = renderHook(() => useOnlineGame())
+    expect(result.current.state.session?.left).toBe(true)
+    expect(m.getGame).not.toHaveBeenCalled()
+    expect(FakeSocket.instances).toHaveLength(0)
+    act(() => result.current.resume())
+    await waitFor(() => expect(result.current.state.view?.currentPlayerId).toBe('p-bruno'))
+    expect(FakeSocket.instances).toHaveLength(1)
+    expect(JSON.parse(localStorage.getItem('yams.session') ?? 'null')).toEqual({ ...stored, joinCode: 'K7Q2MX' })
+  })
+
+  it('resuming a game that is gone clears the session', async () => {
+    localStorage.setItem('yams.session', JSON.stringify({ ...stored, joinCode: 'K7Q2MX', left: true }))
+    m.getGame.mockRejectedValue(new api.ApiError('UNKNOWN_GAME', 404))
+    const { result } = renderHook(() => useOnlineGame())
+    act(() => result.current.resume())
+    await waitFor(() => expect(result.current.state.gone).toBe(true))
+    expect(localStorage.getItem('yams.session')).toBeNull()
+  })
+
   it('closes the socket on unmount', async () => {
     m.getGame.mockResolvedValue(inProgressView())
     const { result, unmount } = renderHook(() => useOnlineGame())

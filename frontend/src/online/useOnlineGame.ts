@@ -14,7 +14,12 @@ export interface OnlineGame {
   join(code: string, name: string): Promise<void>
   start(): Promise<void>
   actions: GameActions
+  /** Forgets the stored game for good. */
   leave(): void
+  /** Leaves the screen, keeping the stored game so the player can come back. */
+  exit(): void
+  /** Goes back to the stored game they left. */
+  resume(): void
   dismissError(): void
 }
 
@@ -30,6 +35,7 @@ export function useOnlineGame(): OnlineGame {
   const gameId = session?.gameId
   const playerId = session?.playerId
   const playerToken = session?.playerToken
+  const left = session?.left === true
 
   // Counts applied views. A GET started before a newer view arrived must not overwrite it.
   const viewSeq = useRef(0)
@@ -51,7 +57,7 @@ export function useOnlineGame(): OnlineGame {
 
   // Open the game like a reload does: fetch the snapshot, then keep it live.
   useEffect(() => {
-    if (gameId === undefined || playerId === undefined || playerToken === undefined) return
+    if (gameId === undefined || playerId === undefined || playerToken === undefined || left) return
     let active = true
     const check = async () => {
       const started = viewSeq.current
@@ -79,7 +85,7 @@ export function useOnlineGame(): OnlineGame {
       active = false
       handle.close()
     }
-  }, [gameId, playerId, playerToken, applyView, goneIfMissing])
+  }, [gameId, playerId, playerToken, left, applyView, goneIfMissing])
 
   // Fetch the result while the game is finished and none is held. A failed fetch is tried again on
   // reconnect (`live` goes back to 'open') and on every new pushed view (`view` is a new object).
@@ -177,7 +183,26 @@ export function useOnlineGame(): OnlineGame {
     clearSession()
     dispatch({ type: 'leave' })
   }, [])
+
+  // The server is not told: the player stays in the game, and anyone can still score on their turn.
+  const exit = useCallback(() => {
+    const { session: s, view: v } = stateRef.current
+    if (s === null) return
+    const joinCode = v?.joinCode ?? s.joinCode
+    if (joinCode === undefined) return
+    const next = { ...s, joinCode, left: true }
+    saveSession(next)
+    dispatch({ type: 'exit', session: next })
+  }, [])
+  const resume = useCallback(() => {
+    const s = stateRef.current.session
+    if (s === null) return
+    const next: Session = { gameId: s.gameId, playerId: s.playerId, playerToken: s.playerToken }
+    if (s.joinCode !== undefined) next.joinCode = s.joinCode
+    saveSession(next)
+    dispatch({ type: 'resume', session: next })
+  }, [])
   const dismissError = useCallback(() => dispatch({ type: 'dismissError' }), [])
 
-  return { state, create, join, start, actions, leave, dismissError }
+  return { state, create, join, start, actions, leave, exit, resume, dismissError }
 }

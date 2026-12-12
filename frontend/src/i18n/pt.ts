@@ -39,6 +39,7 @@ export const pt = {
   'home.noInternet': 'Sem internet — joga neste telemóvel.',
   'home.nameHint': 'O nome tem de ter entre 1 e 20 caracteres.',
   'home.gameGone': 'Esse jogo já não existe.',
+  'home.resume': 'Voltar ao jogo {code}',
 
   'lobby.code': 'Código',
   'lobby.share': 'Partilhar',
@@ -54,6 +55,7 @@ export const pt = {
     'Abre a app pelo endereço da rede (ex.: 192.168.…) para o link funcionar noutros telemóveis.',
 
   'game.exit': 'Início',
+  'game.leave': 'Sair do jogo',
   'game.yourTurn': 'A tua vez',
   'game.turnOf': 'Vez de {name}',
   'game.you': '(tu)',

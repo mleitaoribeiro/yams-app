@@ -45,6 +45,20 @@ describe('onlineReducer', () => {
     expect(s.gone).toBe(true)
   })
 
+  it('exit keeps the session, marked left, and drops the view and result', () => {
+    let s = onlineReducer(initialOnlineState(session), { type: 'view', view: finishedView() })
+    s = onlineReducer(s, { type: 'result', result: resultWithTie() })
+    const left = { ...session, joinCode: 'K7Q2MX', left: true }
+    s = onlineReducer(s, { type: 'exit', session: left })
+    expect(s).toEqual(initialOnlineState(left))
+  })
+
+  it('resume starts the stored game again, no longer left', () => {
+    const left = { ...session, joinCode: 'K7Q2MX', left: true }
+    const s = onlineReducer(initialOnlineState(left), { type: 'resume', session })
+    expect(s).toEqual(initialOnlineState(session))
+  })
+
   it('leave resets without gone', () => {
     const s = onlineReducer(initialOnlineState(session), { type: 'leave' })
     expect(s).toEqual(initialOnlineState(null))

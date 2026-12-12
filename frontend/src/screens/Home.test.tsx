@@ -30,6 +30,22 @@ beforeEach(() => {
 })
 
 describe('Home', () => {
+  it('offers to go back to a game that was left, showing its code', () => {
+    const p = setup({ resumeCode: 'K7Q2MX', onResume: vi.fn() })
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar ao jogo K7Q2MX' }))
+    expect(p.onResume).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not offer to go back when there is no game to return to', () => {
+    setup()
+    expect(screen.queryByRole('button', { name: /Voltar ao jogo/ })).toBeNull()
+  })
+
+  it('disables going back while offline', () => {
+    setup({ resumeCode: 'K7Q2MX', onResume: vi.fn(), online: false })
+    expect(screen.getByRole('button', { name: 'Voltar ao jogo K7Q2MX' })).toBeDisabled()
+  })
+
   it('creates a game with the trimmed name', () => {
     const p = setup()
     type(nameField(), '  Ana  ')

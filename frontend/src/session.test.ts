@@ -56,6 +56,19 @@ describe('session storage', () => {
     set.mockRestore()
     rm.mockRestore()
   })
+  it('round-trips a session that was left, with the code to show on Home', () => {
+    const left = { ...s, joinCode: 'K7Q2MX', left: true }
+    saveSession(left)
+    expect(loadSession()).toEqual(left)
+  })
+  it('does not report a left session without a join code, or with a left that is not true', () => {
+    localStorage.setItem('yams.session', JSON.stringify({ ...s, left: true }))
+    expect(loadSession()).toEqual(s)
+    localStorage.setItem('yams.session', JSON.stringify({ ...s, joinCode: 'K7Q2MX', left: 'yes' }))
+    expect(loadSession()).toEqual({ ...s, joinCode: 'K7Q2MX' })
+    localStorage.setItem('yams.session', JSON.stringify({ ...s, joinCode: 7, left: true }))
+    expect(loadSession()).toEqual(s)
+  })
   it('clears the session', () => {
     saveSession(s)
     clearSession()

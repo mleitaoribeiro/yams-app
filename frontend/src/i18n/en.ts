@@ -41,6 +41,7 @@ export const en: Messages = {
   'home.noInternet': 'No internet — play on this phone.',
   'home.nameHint': 'The name must be 1 to 20 characters.',
   'home.gameGone': 'That game no longer exists.',
+  'home.resume': 'Back to game {code}',
 
   'lobby.code': 'Code',
   'lobby.share': 'Share',
@@ -56,6 +57,7 @@ export const en: Messages = {
     'Open the app through the network address (e.g. 192.168.…) so the link works on other phones.',
 
   'game.exit': 'Home',
+  'game.leave': 'Leave game',
   'game.yourTurn': 'Your turn',
   'game.turnOf': "{name}'s turn",
   'game.you': '(you)',

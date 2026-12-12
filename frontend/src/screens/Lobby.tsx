@@ -7,6 +7,8 @@ interface LobbyProps {
   view: GameView
   me: string
   onStart(): void
+  /** Leaves the screen but not the game; absent when there is nothing to go back to. */
+  onLeave?(): void
   pending: boolean
   origin: string
   hostname: string
@@ -42,7 +44,7 @@ function defaultShare(): ((data: ShareData) => Promise<void>) | undefined {
 }
 
 /** The waiting room: the code and link to hand out, who has joined, and Começar for the host. */
-export function Lobby({ view, me, onStart, pending, origin, hostname, share, copy }: LobbyProps) {
+export function Lobby({ view, me, onStart, onLeave, pending, origin, hostname, share, copy }: LobbyProps) {
   const { t } = useT()
   const [copied, setCopied] = useState<boolean | null>(null)
   const link = shareLink(origin, view.joinCode)
@@ -93,6 +95,11 @@ export function Lobby({ view, me, onStart, pending, origin, hostname, share, cop
           </button>
         ) : (
           <p className="hint">{t('lobby.waiting')}</p>
+        )}
+        {onLeave && (
+          <button type="button" className="btn secondary" onClick={onLeave}>
+            {t('game.leave')}
+          </button>
         )}
       </section>
     </main>

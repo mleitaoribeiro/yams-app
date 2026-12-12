@@ -251,3 +251,85 @@ test('a stuck loading screen continues a saved offline game', async () => {
   expect(screen.getByText('Vez de Ana')).toBeInTheDocument()
   expect(localStorage.getItem('yams.session')).not.toBeNull()
 })
+
+const left = { ...stored, joinCode: 'K7Q2MX', left: true }
+
+test('leaving the lobby shows Home with a way back, and keeps the stored session', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(stored))
+  m.getGame.mockResolvedValue(lobbyView())
+  renderApp()
+  await screen.findByText('K7Q2MX')
+  const socket = FakeSocket.instances[0]
+  await userEvent.click(screen.getByRole('button', { name: 'Sair do jogo' }))
+  expect(await screen.findByRole('button', { name: 'Voltar ao jogo K7Q2MX' })).toBeInTheDocument()
+  expect(socket?.closed).toBe(true)
+  expect(JSON.parse(localStorage.getItem('yams.session') ?? 'null')).toEqual(left)
+})
+
+test('going back shows the game where it is now', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(stored))
+  m.getGame.mockResolvedValue(inProgressView())
+  renderApp()
+  await screen.findByRole('table')
+  await userEvent.click(screen.getByRole('button', { name: 'Sair do jogo' }))
+  await screen.findByRole('button', { name: 'Voltar ao jogo K7Q2MX' })
+  // Meanwhile the others played on: Bruno is up.
+  m.getGame.mockResolvedValue(inProgressView({ currentPlayerId: 'p-bruno' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Voltar ao jogo K7Q2MX' }))
+  expect(await screen.findByText('Vez de Bruno')).toBeInTheDocument()
+  expect(FakeSocket.instances).toHaveLength(2)
+  expect(JSON.parse(localStorage.getItem('yams.session') ?? 'null')).toEqual({ ...stored, joinCode: 'K7Q2MX' })
+})
+
+test('reload after leaving shows Home with the way back, without reconnecting', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(left))
+  renderApp()
+  expect(screen.getByRole('button', { name: 'Voltar ao jogo K7Q2MX' })).toBeInTheDocument()
+  expect(screen.getByLabelText('O teu nome')).toBeInTheDocument()
+  expect(m.getGame).not.toHaveBeenCalled()
+  expect(FakeSocket.instances).toHaveLength(0)
+})
+
+test('going back to a game that no longer exists shows the gone message', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(left))
+  m.getGame.mockRejectedValue(new api.ApiError('UNKNOWN_GAME', 404))
+  renderApp()
+  await userEvent.click(screen.getByRole('button', { name: 'Voltar ao jogo K7Q2MX' }))
+  expect(await screen.findByText('Esse jogo já não existe.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Voltar ao jogo/ })).toBeNull()
+  expect(localStorage.getItem('yams.session')).toBeNull()
+})
+
+test('creating another game after leaving replaces the stored session', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(left))
+  m.createGame.mockResolvedValue({ gameId: 'g-2', joinCode: 'ABC234', playerId: 'p-x', playerToken: 't2' })
+  m.getGame.mockResolvedValue({ ...lobbyView(), id: 'g-2', joinCode: 'ABC234', hostId: 'p-x' })
+  renderApp()
+  await userEvent.type(screen.getByLabelText('O teu nome'), 'Xavier')
+  await userEvent.click(screen.getByRole('button', { name: 'Criar jogo' }))
+  expect(await screen.findByText('ABC234')).toBeInTheDocument()
+  expect(JSON.parse(localStorage.getItem('yams.session') ?? 'null')).toEqual({
+    gameId: 'g-2',
+    playerId: 'p-x',
+    playerToken: 't2',
+  })
+})
+
+test('a share link for another game after leaving shows Home with the code and the way back', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(left))
+  window.history.replaceState(null, '', '/?codigo=ABC234')
+  renderApp()
+  expect(screen.getByLabelText('Código')).toHaveValue('ABC234')
+  expect(screen.getByRole('button', { name: 'Voltar ao jogo K7Q2MX' })).toBeInTheDocument()
+})
+
+test('Novo jogo on the result forgets the session even after a leave and return', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(left))
+  m.getGame.mockResolvedValue(finishedView())
+  m.getResult.mockResolvedValue(resultWithTie())
+  renderApp()
+  await userEvent.click(screen.getByRole('button', { name: 'Voltar ao jogo K7Q2MX' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Novo jogo' }))
+  expect(localStorage.getItem('yams.session')).toBeNull()
+  expect(screen.queryByRole('button', { name: /Voltar ao jogo/ })).toBeNull()
+})

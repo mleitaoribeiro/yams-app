@@ -128,7 +128,8 @@ export default function App() {
   const errorText = state.error === null ? null : translate(state.error)
   const { view, session } = state
 
-  if (session !== null && view === null) {
+  const hasLeft = session?.left === true
+  if (session !== null && view === null && !hasLeft) {
     return (
       <>
         {state.live === 'down' && <ConnectionBanner />}
@@ -157,7 +158,7 @@ export default function App() {
       ? initialCode !== view.joinCode
       : false
 
-  if (session === null || view === null || otherGameLink) {
+  if (session === null || view === null || otherGameLink || hasLeft) {
     const message = state.gone && !goneDismissed ? t('home.gameGone') : (errorText ?? undefined)
     return (
       <>
@@ -177,6 +178,8 @@ export default function App() {
         <Home
           online={online}
           initialCode={initialCode}
+          resumeCode={hasLeft ? session.joinCode : undefined}
+          onResume={game.resume}
           offlineSaved={offline.saved}
           onOffline={() => setOfflineScreen(offline.saved ? 'play' : 'setup')}
           onNewOffline={() => setConfirmNewOffline(true)}
@@ -202,6 +205,7 @@ export default function App() {
           me={me}
           pending={state.pending}
           onStart={() => void game.start()}
+          onLeave={game.exit}
           origin={window.location.origin}
           hostname={window.location.hostname}
         />
@@ -224,6 +228,7 @@ export default function App() {
       me={me}
       code={view.joinCode}
       live={state.live}
+      onLeave={game.exit}
       error={errorText}
       onDismissError={game.dismissError}
     />

@@ -22,6 +22,8 @@ interface Props {
   onDismissError?(): void
   /** Offline only: back to Home (the saved game stays). */
   onExit?(): void
+  /** Online only: back to Home without leaving the game. */
+  onLeave?(): void
 }
 
 type Dialog = { kind: 'entry'; category: Category } | { kind: 'extra' } | null
@@ -35,7 +37,7 @@ interface Context {
 const layoutStyle = { '--grid-offset': '13rem' } as CSSProperties
 
 /** The game in progress: header, grid, bottom bar and the sheets opened from them. */
-export function Game({ view, actions, me, code, live, error, onDismissError, onExit }: Props) {
+export function Game({ view, actions, me, code, live, error, onDismissError, onExit, onLeave }: Props) {
   const { t } = useT()
   const [opened, setOpened] = useState<{ dialog: Dialog; context: Context }>({
     dialog: null,
@@ -73,6 +75,11 @@ export function Game({ view, actions, me, code, live, error, onDismissError, onE
         {onExit && (
           <button type="button" className="game-exit" onClick={onExit}>
             {t('game.exit')}
+          </button>
+        )}
+        {onLeave && (
+          <button type="button" className="game-exit" onClick={onLeave}>
+            {t('game.leave')}
           </button>
         )}
         <h1 className="game-title">{t('app.title')}</h1>

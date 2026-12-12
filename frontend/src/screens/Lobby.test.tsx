@@ -39,6 +39,17 @@ describe('Lobby', () => {
     expect(items).toEqual(['Ana (anfitrião)', 'Bruno', 'Carla'])
   })
 
+  it('lets a player leave the game, and offers no leave button without a handler', () => {
+    const p = setup({ onLeave: vi.fn() })
+    fireEvent.click(screen.getByRole('button', { name: 'Sair do jogo' }))
+    expect(p.onLeave).toHaveBeenCalledTimes(1)
+  })
+
+  it('has no leave button when no handler is given', () => {
+    setup()
+    expect(screen.queryByRole('button', { name: 'Sair do jogo' })).toBeNull()
+  })
+
   it('lets the host start', () => {
     const p = setup()
     fireEvent.click(screen.getByRole('button', { name: 'Começar' }))

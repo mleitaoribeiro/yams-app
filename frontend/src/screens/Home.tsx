@@ -15,6 +15,9 @@ interface HomeProps {
   offlineSaved: boolean
   online: boolean
   initialCode: string | null
+  /** Join code of a game this player left but is still in; offers a way back to it. */
+  resumeCode?: string
+  onResume?(): void
   message?: string
   onDismissMessage(): void
 }
@@ -48,6 +51,8 @@ export function Home({
   offlineSaved,
   online,
   initialCode,
+  resumeCode,
+  onResume,
   message,
   onDismissMessage,
 }: HomeProps) {
@@ -67,6 +72,11 @@ export function Home({
       <LangSwitch />
       <h1 className="title">{t('app.title')}</h1>
       {message !== undefined && <Toast message={message} onDismiss={onDismissMessage} />}
+      {resumeCode !== undefined && onResume && (
+        <button type="button" className="btn primary resume" disabled={!online} onClick={onResume}>
+          {t('home.resume', { code: resumeCode })}
+        </button>
+      )}
       <form
         className="paper-card"
         onSubmit={(e) => {
