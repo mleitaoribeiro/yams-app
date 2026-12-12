@@ -6,12 +6,14 @@ import { initialOnlineState, onlineReducer } from './onlineReducer'
 const session = { gameId: 'g-1', playerId: 'p-ana', playerToken: 'tok' }
 
 describe('onlineReducer', () => {
-  it('view replaces the view and clears pending', () => {
+  it('view replaces the view; only a settling view clears pending', () => {
     const pending = onlineReducer(initialOnlineState(session), { type: 'pending' })
     expect(pending.pending).toBe(true)
-    const next = onlineReducer(pending, { type: 'view', view: inProgressView() })
-    expect(next.view?.status).toBe('IN_PROGRESS')
-    expect(next.pending).toBe(false)
+    const pushed = onlineReducer(pending, { type: 'view', view: inProgressView() })
+    expect(pushed.view?.status).toBe('IN_PROGRESS')
+    expect(pushed.pending).toBe(true)
+    const settled = onlineReducer(pending, { type: 'view', view: inProgressView(), settles: true })
+    expect(settled.pending).toBe(false)
   })
 
   it('drops a stored result when the view is no longer finished', () => {

@@ -31,21 +31,36 @@ export function useOnlineGame(): OnlineGame {
   const playerId = session?.playerId
   const playerToken = session?.playerToken
 
+  // Counts applied views. A GET started before a newer view arrived must not overwrite it.
+  const viewSeq = useRef(0)
+  const busy = useRef(false)
+
+  const applyView = useCallback((view: GameView, settles = false) => {
+    viewSeq.current += 1
+    dispatch({ type: 'view', view, settles })
+  }, [])
+
+  const goneIfMissing = useCallback((e: unknown): boolean => {
+    if (e instanceof api.ApiError && GONE_CODES.includes(e.code)) {
+      clearSession()
+      dispatch({ type: 'gone' })
+      return true
+    }
+    return false
+  }, [])
+
   // Open the game like a reload does: fetch the snapshot, then keep it live.
   useEffect(() => {
     if (gameId === undefined || playerId === undefined || playerToken === undefined) return
     let active = true
     const check = async () => {
+      const started = viewSeq.current
       try {
         const view = await api.getGame(gameId, playerToken)
-        if (active) dispatch({ type: 'view', view })
+        if (active && viewSeq.current === started) applyView(view)
       } catch (e) {
-        if (!active || !(e instanceof api.ApiError)) return
-        if (GONE_CODES.includes(e.code)) {
-          clearSession()
-          dispatch({ type: 'gone' })
-        }
         // NETWORK or a server hiccup: still offline, the live connection keeps retrying.
+        if (active) goneIfMissing(e)
       }
     }
     void check()
@@ -53,7 +68,7 @@ export function useOnlineGame(): OnlineGame {
       gameId,
       token: playerToken,
       onView: (view) => {
-        if (active) dispatch({ type: 'view', view })
+        if (active) applyView(view)
       },
       onStatus: (status) => {
         if (active) dispatch({ type: 'live', status })
@@ -64,7 +79,7 @@ export function useOnlineGame(): OnlineGame {
       active = false
       handle.close()
     }
-  }, [gameId, playerId, playerToken])
+  }, [gameId, playerId, playerToken, applyView, goneIfMissing])
 
   // Fetch the result each time the game becomes finished.
   const isFinished = state.view?.status === 'FINISHED'
@@ -77,31 +92,42 @@ export function useOnlineGame(): OnlineGame {
         if (active) dispatch({ type: 'result', result })
       })
       .catch((e: unknown) => {
-        if (active && e instanceof api.ApiError) dispatch({ type: 'failed', error: e })
+        if (active && e instanceof api.ApiError) dispatch({ type: 'failed', error: e, background: true })
       })
     return () => {
       active = false
     }
   }, [isFinished, gameId, playerToken])
 
-  const run = useCallback(async (call: (s: Session) => Promise<GameView>) => {
-    const s = stateRef.current.session
-    if (s === null) return
-    dispatch({ type: 'pending' })
-    try {
-      dispatch({ type: 'view', view: await call(s) })
-    } catch (e) {
-      if (!(e instanceof api.ApiError)) throw e
-      dispatch({ type: 'failed', error: e })
-      if (e.code === 'STALE_TURN') {
-        try {
-          dispatch({ type: 'view', view: await api.getGame(s.gameId, s.playerToken) })
-        } catch (e2) {
-          if (e2 instanceof api.ApiError) dispatch({ type: 'failed', error: e2 })
+  const failure = (e: unknown): api.ApiError => (e instanceof api.ApiError ? e : new api.ApiError('UNKNOWN', 0))
+
+  // One command at a time; `busy` is a ref so two calls in the same tick cannot both send.
+  const run = useCallback(
+    async (call: (s: Session) => Promise<GameView>) => {
+      const s = stateRef.current.session
+      if (s === null || busy.current) return
+      busy.current = true
+      dispatch({ type: 'pending' })
+      try {
+        applyView(await call(s), true)
+      } catch (e) {
+        const error = failure(e)
+        dispatch({ type: 'failed', error })
+        if (error.code === 'STALE_TURN') {
+          const started = viewSeq.current
+          try {
+            const view = await api.getGame(s.gameId, s.playerToken)
+            if (viewSeq.current === started) applyView(view)
+          } catch (e2) {
+            if (!goneIfMissing(e2)) dispatch({ type: 'failed', error: failure(e2) })
+          }
         }
+      } finally {
+        busy.current = false
       }
-    }
-  }, [])
+    },
+    [applyView, goneIfMissing],
+  )
 
   const enter = useCallback(async (call: () => Promise<Joined>) => {
     dispatch({ type: 'pending' })
@@ -111,8 +137,7 @@ export function useOnlineGame(): OnlineGame {
       saveSession(next)
       dispatch({ type: 'joined', session: next })
     } catch (e) {
-      if (!(e instanceof api.ApiError)) throw e
-      dispatch({ type: 'failed', error: e })
+      dispatch({ type: 'failed', error: failure(e) })
     }
   }, [])
 
@@ -120,24 +145,26 @@ export function useOnlineGame(): OnlineGame {
   const join = useCallback((code: string, name: string) => enter(() => api.joinGame(code, name)), [enter])
   const start = useCallback(() => run((s) => api.startGame(s.gameId, s.playerToken)), [run])
 
+  // Commands name what this phone sees, so the server can refuse a stale screen (STALE_TURN).
+  // Without that on screen there is nothing to name: do nothing.
   const actions = useMemo<GameActions>(
     () => ({
       pending: state.pending,
-      score: (category: Category, points: number) =>
-        run((s) => {
-          const current = stateRef.current.view?.currentPlayerId
-          return api.scoreBox(s.gameId, s.playerToken, current ?? s.playerId, category, points)
-        }),
-      extraYams: (crossOut: Category) =>
-        run((s) => {
-          const current = stateRef.current.view?.currentPlayerId
-          return api.extraYams(s.gameId, s.playerToken, current ?? s.playerId, crossOut)
-        }),
-      undo: () =>
-        run((s) => {
-          const last = stateRef.current.view?.lastAction?.playerId
-          return api.undo(s.gameId, s.playerToken, last ?? s.playerId)
-        }),
+      score: async (category: Category, points: number) => {
+        const current = stateRef.current.view?.currentPlayerId
+        if (current == null) return
+        await run((s) => api.scoreBox(s.gameId, s.playerToken, current, category, points))
+      },
+      extraYams: async (crossOut: Category) => {
+        const current = stateRef.current.view?.currentPlayerId
+        if (current == null) return
+        await run((s) => api.extraYams(s.gameId, s.playerToken, current, crossOut))
+      },
+      undo: async () => {
+        const last = stateRef.current.view?.lastAction?.playerId
+        if (last == null) return
+        await run((s) => api.undo(s.gameId, s.playerToken, last))
+      },
     }),
     [state.pending, run],
   )

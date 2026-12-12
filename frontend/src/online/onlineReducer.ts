@@ -18,10 +18,12 @@ export interface OnlineState {
 
 export type OnlineEvent =
   | { type: 'joined'; session: Session }
-  | { type: 'view'; view: GameView }
+  /** `settles`: the reply to this phone's own command, which ends its pending state. */
+  | { type: 'view'; view: GameView; settles?: boolean }
   | { type: 'result'; result: GameResult }
   | { type: 'pending' }
-  | { type: 'failed'; error: ApiError }
+  /** `background`: a failure of something other than this phone's own command. */
+  | { type: 'failed'; error: ApiError; background?: boolean }
   | { type: 'live'; status: LiveStatus }
   | { type: 'gone' }
   | { type: 'dismissError' }
@@ -41,7 +43,7 @@ function toError(error: ApiError): NonNullable<OnlineState['error']> {
   const key = errorKey(error.code)
   if (error.code === 'INVALID_POINTS') {
     const { category, value } = error.details
-    if ((typeof category === 'string') && (typeof value === 'number' || typeof value === 'string')) {
+    if (typeof category === 'string' && (typeof value === 'number' || typeof value === 'string')) {
       return { key, params: { category, value } }
     }
   }
@@ -57,7 +59,7 @@ export function onlineReducer(s: OnlineState, e: OnlineEvent): OnlineState {
       return {
         ...s,
         view: e.view,
-        pending: false,
+        pending: e.settles === true ? false : s.pending,
         result: e.view.status === 'FINISHED' ? s.result : null,
       }
     case 'result':
@@ -65,7 +67,7 @@ export function onlineReducer(s: OnlineState, e: OnlineEvent): OnlineState {
     case 'pending':
       return { ...s, pending: true, error: null }
     case 'failed':
-      return { ...s, pending: false, error: toError(e.error) }
+      return { ...s, pending: e.background === true ? s.pending : false, error: toError(e.error) }
     case 'live':
       return { ...s, live: e.status }
     case 'gone':
