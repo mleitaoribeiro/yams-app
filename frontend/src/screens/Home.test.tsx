@@ -36,6 +36,12 @@ describe('Home', () => {
     expect(p.onResume).toHaveBeenCalledTimes(1)
   })
 
+  it('offers to go back without a code when the code is not known', () => {
+    const p = setup({ onResume: vi.fn() })
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar ao jogo' }))
+    expect(p.onResume).toHaveBeenCalledTimes(1)
+  })
+
   it('does not offer to go back when there is no game to return to', () => {
     setup()
     expect(screen.queryByRole('button', { name: /Voltar ao jogo/ })).toBeNull()

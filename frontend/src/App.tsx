@@ -57,8 +57,18 @@ export default function App() {
   const joinedCode = state.view?.joinCode
   // Adjusting state while rendering is the supported way to derive it from other state.
   if (initialCode !== null && joinedGameId !== undefined) {
-    if (joinedGameId !== loadedGameId || joinedCode === initialCode) setInitialCode(null)
+    const resumed = state.session?.left !== true && state.session?.joinCode === initialCode
+    if (joinedGameId !== loadedGameId || joinedCode === initialCode || resumed) setInitialCode(null)
   }
+
+  // A share link for the game this player left is a way back in, not a join form.
+  const resumeGame = game.resume
+  const leftCode = state.session?.left === true ? state.session.joinCode : undefined
+  useEffect(() => {
+    if (leftCode !== undefined && leftCode === initialCode) {
+      resumeGame()
+    }
+  }, [leftCode, initialCode, resumeGame])
 
   const translate = useCallback(
     (error: NonNullable<OnlineState['error']>): string => {
@@ -138,7 +148,7 @@ export default function App() {
         <main className="screen" aria-busy="true">
           <h1 className="title">{t('app.title')}</h1>
           <p className="hint">{t('app.loading')}</p>
-          <button type="button" className="btn secondary" onClick={game.leave}>
+          <button type="button" className="btn secondary" onClick={game.exit}>
             {t('app.leave')}
           </button>
           <button
@@ -185,7 +195,7 @@ export default function App() {
           online={online}
           initialCode={initialCode}
           resumeCode={hasLeft ? session.joinCode : undefined}
-          onResume={game.resume}
+          onResume={hasLeft ? game.resume : undefined}
           offlineSaved={offline.saved}
           onOffline={() => setOfflineScreen(offline.saved ? 'play' : 'setup')}
           onNewOffline={() => setConfirmNewOffline(true)}

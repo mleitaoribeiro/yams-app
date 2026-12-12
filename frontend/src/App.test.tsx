@@ -113,13 +113,12 @@ test('a vanished game shows the gone message', async () => {
   expect(screen.getByLabelText('O teu nome')).toBeInTheDocument()
 })
 
-test('a stored session without a view yet shows a loading state with a way out', async () => {
+test('a stored session without a view yet shows a loading state with a way out (see the next test for what it keeps)', async () => {
   localStorage.setItem('yams.session', JSON.stringify(stored))
   m.getGame.mockReturnValue(new Promise(() => {}))
   renderApp()
   expect(screen.getByText('A carregar…')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Sair do jogo' }))
-  expect(localStorage.getItem('yams.session')).toBeNull()
   expect(screen.getByLabelText('O teu nome')).toBeInTheDocument()
 })
 
@@ -314,6 +313,27 @@ test('creating another game after leaving replaces the stored session', async ()
     playerId: 'p-x',
     playerToken: 't2',
   })
+})
+
+test('the loading screen leave keeps the place, and the way back is offered without a code', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(stored))
+  m.getGame.mockReturnValue(new Promise(() => {}))
+  renderApp()
+  await userEvent.click(screen.getByRole('button', { name: 'Sair do jogo' }))
+  expect(JSON.parse(localStorage.getItem('yams.session') ?? 'null')).toEqual({ ...stored, left: true })
+  m.getGame.mockResolvedValue(lobbyView())
+  await userEvent.click(screen.getByRole('button', { name: 'Voltar ao jogo' }))
+  expect(await screen.findByText('K7Q2MX')).toBeInTheDocument()
+})
+
+test('a share link for the left game itself resumes it instead of showing the join form', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(left))
+  window.history.replaceState(null, '', '/?codigo=K7Q2MX')
+  m.getGame.mockResolvedValue(lobbyView())
+  renderApp()
+  expect(await screen.findByText('K7Q2MX')).toBeInTheDocument()
+  expect(screen.queryByLabelText('O teu nome')).toBeNull()
+  expect(localStorage.getItem('yams.session')).not.toContain('left')
 })
 
 test('a share link for another game after leaving shows Home with the code and the way back', async () => {

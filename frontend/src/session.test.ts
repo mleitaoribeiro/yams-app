@@ -61,13 +61,13 @@ describe('session storage', () => {
     saveSession(left)
     expect(loadSession()).toEqual(left)
   })
-  it('does not report a left session without a join code, or with a left that is not true', () => {
+  it('keeps a left session without a join code, and ignores a left that is not true', () => {
     localStorage.setItem('yams.session', JSON.stringify({ ...s, left: true }))
-    expect(loadSession()).toEqual(s)
+    expect(loadSession()).toEqual({ ...s, left: true })
     localStorage.setItem('yams.session', JSON.stringify({ ...s, joinCode: 'K7Q2MX', left: 'yes' }))
     expect(loadSession()).toEqual({ ...s, joinCode: 'K7Q2MX' })
     localStorage.setItem('yams.session', JSON.stringify({ ...s, joinCode: 7, left: true }))
-    expect(loadSession()).toEqual(s)
+    expect(loadSession()).toEqual({ ...s, left: true })
   })
   it('clears the session', () => {
     saveSession(s)

@@ -40,6 +40,7 @@ export const pt = {
   'home.nameHint': 'O nome tem de ter entre 1 e 20 caracteres.',
   'home.gameGone': 'Esse jogo já não existe.',
   'home.resume': 'Voltar ao jogo {code}',
+  'home.resumeNoCode': 'Voltar ao jogo',
   'home.cancelledByHost': 'O anfitrião cancelou o jogo.',
   'home.cancelledByYou': 'Jogo cancelado.',
 

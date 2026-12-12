@@ -3,7 +3,7 @@ export interface Session {
   gameId: string
   playerId: string
   playerToken: string
-  /** Only stored once the player has left the screen: what Home shows on "Voltar ao jogo". */
+  /** Stored when the player leaves with the game on screen: what Home shows on "Voltar ao jogo". */
   joinCode?: string
   /** The player left the screen but is still in the game; a reload shows Home, not the game. */
   left?: boolean
@@ -25,8 +25,8 @@ export function loadSession(): Session | null {
     }
     const session: Session = { gameId, playerId, playerToken }
     if (typeof joinCode === 'string') session.joinCode = joinCode
-    // Without a code Home has nothing to offer, so such a session counts as not left (back in the game).
-    if (left === true && typeof joinCode === 'string') session.left = true
+    // The code is only known once the game was on screen; Home can offer the way back without it.
+    if (left === true) session.left = true
     return session
   } catch {
     return null

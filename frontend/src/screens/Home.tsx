@@ -72,9 +72,9 @@ export function Home({
       <LangSwitch />
       <h1 className="title">{t('app.title')}</h1>
       {message !== undefined && <Toast message={message} onDismiss={onDismissMessage} />}
-      {resumeCode !== undefined && onResume && (
+      {onResume && (
         <button type="button" className="btn primary resume" disabled={!online} onClick={onResume}>
-          {t('home.resume', { code: resumeCode })}
+          {resumeCode === undefined ? t('home.resumeNoCode') : t('home.resume', { code: resumeCode })}
         </button>
       )}
       <form

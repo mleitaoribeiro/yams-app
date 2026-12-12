@@ -66,7 +66,7 @@ export function onlineReducer(s: OnlineState, e: OnlineEvent): OnlineState {
     case 'view':
       // A cancelled game is over for everyone: forget it, and remember why we are back on Home.
       if (e.view.status === 'CANCELLED') {
-        if (s.session === null) return s
+        if (s.session === null || e.view.id !== s.session.gameId) return s
         return { ...initialOnlineState(null), cancelled: e.view.hostId === s.session.playerId ? 'own' : 'host' }
       }
       // A view that is no longer finished (undo) makes the stored result stale.

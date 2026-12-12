@@ -362,6 +362,28 @@ describe('useOnlineGame', () => {
     expect(socket?.closed).toBe(true)
   })
 
+  it('a CANCELLED view of another game does not touch the stored session', async () => {
+    localStorage.setItem('yams.session', JSON.stringify({ ...stored, gameId: 'g-2' }))
+    m.getGame.mockResolvedValue(inProgressView({ id: 'g-2' }))
+    const { result } = renderHook(() => useOnlineGame())
+    await waitFor(() => expect(result.current.state.view).not.toBeNull())
+    act(() => {
+      FakeSocket.instances[0]?.open()
+      FakeSocket.instances[0]?.message(JSON.stringify(cancelledView()))
+    })
+    expect(result.current.state.session?.gameId).toBe('g-2')
+    expect(result.current.state.cancelled).toBeNull()
+    expect(JSON.parse(localStorage.getItem('yams.session') ?? 'null').gameId).toBe('g-2')
+  })
+
+  it('exit works before the game has loaded, without a join code', async () => {
+    m.getGame.mockReturnValue(new Promise(() => {}))
+    const { result } = renderHook(() => useOnlineGame())
+    act(() => result.current.exit())
+    expect(result.current.state.session).toEqual({ ...stored, left: true })
+    expect(JSON.parse(localStorage.getItem('yams.session') ?? 'null')).toEqual({ ...stored, left: true })
+  })
+
   it('resuming a game that was cancelled while away forgets it', async () => {
     localStorage.setItem('yams.session', JSON.stringify({ ...stored, playerId: 'p-bruno', joinCode: 'K7Q2MX', left: true }))
     m.getGame.mockResolvedValue(cancelledView())

@@ -42,6 +42,7 @@ export const en: Messages = {
   'home.nameHint': 'The name must be 1 to 20 characters.',
   'home.gameGone': 'That game no longer exists.',
   'home.resume': 'Back to game {code}',
+  'home.resumeNoCode': 'Back to game',
   'home.cancelledByHost': 'The host cancelled the game.',
   'home.cancelledByYou': 'Game cancelled.',
 

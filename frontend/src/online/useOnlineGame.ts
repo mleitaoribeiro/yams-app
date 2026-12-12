@@ -46,7 +46,7 @@ export function useOnlineGame(): OnlineGame {
   const applyView = useCallback((view: GameView, settles = false) => {
     viewSeq.current += 1
     // A cancelled game is over for everyone: forget it here; the reducer sends us Home.
-    if (view.status === 'CANCELLED') clearSession()
+    if (view.status === 'CANCELLED' && view.id === stateRef.current.session?.gameId) clearSession()
     dispatch({ type: 'view', view, settles })
   }, [])
 
@@ -194,9 +194,10 @@ export function useOnlineGame(): OnlineGame {
   const exit = useCallback(() => {
     const { session: s, view: v } = stateRef.current
     if (s === null) return
+    // Without a view yet (still loading) the code may be unknown; Home then says just "Voltar ao jogo".
     const joinCode = v?.joinCode ?? s.joinCode
-    if (joinCode === undefined) return
-    const next = { ...s, joinCode, left: true }
+    const next: Session = { ...s, left: true }
+    if (joinCode !== undefined) next.joinCode = joinCode
     saveSession(next)
     dispatch({ type: 'exit', session: next })
   }, [])
