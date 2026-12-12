@@ -24,7 +24,7 @@ body {
   position: relative;
   max-width: 420px;
   margin: 0 auto;
-  padding: 56px 16px 24px;
+  padding: 64px 16px 24px;
   min-height: 100vh;
 }
 
@@ -69,11 +69,11 @@ body {
 .btn.primary { background: var(--gold); color: var(--ink); }
 .btn.secondary { background: var(--felt-2); color: var(--paper); }
 
-.lang-switch { position: absolute; top: 12px; right: 12px; display: flex; gap: 4px; }
+.lang-switch { position: absolute; top: 10px; right: 12px; display: flex; gap: 4px; }
 
 .lang-btn {
   min-width: 44px;
-  min-height: 36px;
+  min-height: 44px;
   font-weight: 700;
   color: var(--paper);
   background: transparent;
