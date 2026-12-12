@@ -131,6 +131,13 @@ export default function App() {
           <button type="button" className="btn secondary" onClick={game.leave}>
             {t('app.leave')}
           </button>
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={() => setOfflineScreen(offline.saved ? 'play' : 'setup')}
+          >
+            {offline.saved ? t('home.continueOffline') : t('home.offline')}
+          </button>
         </main>
       </>
     )
@@ -146,33 +153,33 @@ export default function App() {
     const message = state.gone && !goneDismissed ? t('home.gameGone') : (errorText ?? undefined)
     return (
       <>
-      {confirmNewOffline && (
-        <ConfirmDialog
-          text={t('home.newOffline.confirm')}
-          yesLabel={t('home.newOffline.yes')}
-          noLabel={t('undo.no')}
-          onYes={() => {
-            offline.clear()
-            setConfirmNewOffline(false)
-            setOfflineScreen('setup')
+        {confirmNewOffline && (
+          <ConfirmDialog
+            text={t('home.newOffline.confirm')}
+            yesLabel={t('home.newOffline.yes')}
+            noLabel={t('undo.no')}
+            onYes={() => {
+              offline.clear()
+              setConfirmNewOffline(false)
+              setOfflineScreen('setup')
+            }}
+            onNo={() => setConfirmNewOffline(false)}
+          />
+        )}
+        <Home
+          online={online}
+          initialCode={initialCode}
+          offlineSaved={offline.saved}
+          onOffline={() => setOfflineScreen(offline.saved ? 'play' : 'setup')}
+          onNewOffline={() => setConfirmNewOffline(true)}
+          message={message}
+          onDismissMessage={() => {
+            setGoneDismissed(true)
+            game.dismissError()
           }}
-          onNo={() => setConfirmNewOffline(false)}
+          onCreate={(name) => void enter(() => game.create(name))}
+          onJoin={(code, name) => void enter(() => game.join(code, name))}
         />
-      )}
-      <Home
-        online={online}
-        initialCode={initialCode}
-        offlineSaved={offline.saved}
-        onOffline={() => setOfflineScreen(offline.saved ? 'play' : 'setup')}
-        onNewOffline={() => setConfirmNewOffline(true)}
-        message={message}
-        onDismissMessage={() => {
-          setGoneDismissed(true)
-          game.dismissError()
-        }}
-        onCreate={(name) => void enter(() => game.create(name))}
-        onJoin={(code, name) => void enter(() => game.join(code, name))}
-      />
       </>
     )
   }

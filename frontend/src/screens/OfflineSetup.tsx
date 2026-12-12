@@ -9,8 +9,6 @@ interface Props {
   onBack(): void
 }
 
-const MAX_PLAYERS = 20
-
 /** Only the name errors can come from the setup; anything else is a bug and reads as an invalid name. */
 function messageKey(error: EngineError): keyof Messages {
   return error === 'NAME_TAKEN' ? 'setup.nameTaken' : error === 'GAME_FULL' ? 'setup.tooMany' : 'setup.nameInvalid'
@@ -104,7 +102,7 @@ export function OfflineSetup({ onStart, onBack }: Props) {
           </p>
         )}
         {names.length === 0 && error === null && <p className="hint">{t('setup.needOne')}</p>}
-        <button type="submit" className="btn secondary" disabled={names.length >= MAX_PLAYERS}>
+        <button type="submit" className="btn secondary">
           {t('setup.add')}
         </button>
         <button

@@ -51,3 +51,10 @@ test('moves, removes and starts trimmed with the names in order', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Começar' }))
   expect(onStart).toHaveBeenCalledWith(['Bruno', 'Ana', 'Carla'])
 })
+
+test('refuses a 21st player with the full-game message', async () => {
+  setup()
+  for (let i = 1; i <= 20; i++) await add(`J${i}`)
+  await add('J21')
+  expect(screen.getByRole('alert')).toHaveTextContent('no máximo 20')
+})

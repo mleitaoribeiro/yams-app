@@ -196,3 +196,24 @@ test('offline: a new game replaces the saved one only after confirming', async (
   expect(localStorage.getItem('yams.offline')).toBeNull()
   expect(screen.getByLabelText('Nome do jogador')).toBeInTheDocument()
 })
+
+test('a stuck loading screen offers offline setup and keeps the online session', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(stored))
+  m.getGame.mockReturnValue(new Promise(() => {}))
+  renderApp()
+  await userEvent.click(await screen.findByRole('button', { name: 'Jogar neste telemóvel' }))
+  expect(screen.getByLabelText('Nome do jogador')).toBeInTheDocument()
+  expect(localStorage.getItem('yams.session')).not.toBeNull()
+})
+
+test('a stuck loading screen continues a saved offline game', async () => {
+  const first = renderApp()
+  await startOffline(['Ana'])
+  first.unmount()
+  localStorage.setItem('yams.session', JSON.stringify(stored))
+  m.getGame.mockReturnValue(new Promise(() => {}))
+  renderApp()
+  await userEvent.click(await screen.findByRole('button', { name: 'Continuar jogo neste telemóvel' }))
+  expect(screen.getByText('Vez de Ana')).toBeInTheDocument()
+  expect(localStorage.getItem('yams.session')).not.toBeNull()
+})
