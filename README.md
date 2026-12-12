@@ -4,8 +4,9 @@ A digital score sheet for **Yams**, the five-dice game. Players still roll real 
 records scores, enforces the rules and computes totals. Every player joins a shared game from their own
 phone and sees each score update live.
 
-This repository is the **backend**: a Scala 3 HTTP + WebSocket service. The Portuguese frontend is built
-separately. The backend only returns stable machine codes, which the frontend translates.
+This repository holds the **backend**, a Scala 3 HTTP + WebSocket service, and the **frontend** in
+[`frontend/`](frontend/), a phone web app in Portuguese and English. The backend only returns stable
+machine codes, which the frontend translates.
 
 ## Quick start
 
@@ -41,12 +42,28 @@ Scala 3.9 · sbt 1.13 · JDK 21 (Azul Zulu) · cats-effect 3 · fs2 · http4s 0.
 ciris · log4cats + logback · munit + ScalaCheck. Exact versions are pinned in
 [`project/Dependencies.scala`](project/Dependencies.scala) and listed in [`AGENTS.md`](AGENTS.md).
 
+## Frontend
+
+The phone web app lives in `frontend/` (Vite, React, TypeScript). It talks to the backend through the
+`/api` proxy, so start the backend first (`sbt server/run` or `docker compose up --build`). It needs
+Node.js, see [docs/getting-started.md](docs/getting-started.md#run-the-frontend).
+
+```bash
+cd frontend
+npm install
+npm run dev      # http://localhost:5173
+npm test         # unit and component tests
+```
+
+To use it from phones, put them on the same Wi-Fi as your computer and open `http://<mac-ip>:5173`.
+
 ## Project layout
 
 ```
 modules/
   core/     pure domain: rules, scoring, game state machine (depends on cats-core only)
   server/   http4s routes, WebSocket, JSON codecs, config, wiring
+frontend/   phone web app (Vite, React, TypeScript), Portuguese and English
 docs/
   getting-started.md        local setup
   superpowers/specs/        design spec, including the game rules (source of truth for scoring)

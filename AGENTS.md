@@ -11,8 +11,8 @@ dice at the table; the app records scores, enforces the rules, and computes tota
 - Every player uses **their own phone** and joins a **shared game**. Everyone sees every score
   update live.
 - This repository is the **backend**: a Scala HTTP + WebSocket service. Code, API, identifiers,
-  logs and docs are in **English**. The frontend (built later, separately) is in **Portuguese**;
-  the backend never returns user-facing Portuguese text, only stable codes the frontend translates.
+  logs and docs are in **English**. The frontend lives in `frontend/` and is in **Portuguese and
+  English**; the backend never returns user-facing text, only stable codes the frontend translates.
 - Business rules are the heart of the project. They live in a pure module with no framework
   dependencies and are the most heavily tested code in the repo.
 
@@ -21,7 +21,8 @@ scoring; this file only fixes the vocabulary.
 
 ## 2. Domain vocabulary
 
-Use these names in code. The Portuguese column is what the frontend shows.
+Use these names in code. The Portuguese column is what the frontend shows;
+the English UI uses plain English names for the same boxes ("Three of a kind", "Small straight").
 
 | Code name        | Score-sheet name (PT) | Meaning                                  |
 |------------------|-----------------------|------------------------------------------|
@@ -91,6 +92,7 @@ modules/
     src/main/scala/yams/server/...
     src/main/resources/     # logback.xml, application defaults
     src/test/scala/yams/server/...
+frontend/                   # phone web app: Vite, React, TypeScript (pt + en); `npm` commands run here
 docs/
   getting-started.md        # local setup and a curl walkthrough
   superpowers/specs/        # design documents

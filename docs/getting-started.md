@@ -204,6 +204,37 @@ get a printable table instead of JSON:
 curl -s $API/games/$GAME/result -H "X-Player-Token: $ANA_TOKEN" -H 'Accept: text/plain'
 ```
 
+## Run the frontend
+
+The phone web app is in `frontend/`. It needs Node.js 26.14.0 (LTS) and a running backend.
+
+1. Install Node: download the 26.14.0 macOS archive from <https://nodejs.org>, unpack it into
+   `~/.local/node`, and add it to your shell:
+
+   ```bash
+   export PATH="$HOME/.local/node/bin:$PATH"
+   ```
+
+2. Start the backend in one terminal, with either `sbt server/run` or `docker compose up --build`. It
+   listens on port 8080.
+3. Start the frontend in another terminal:
+
+   ```bash
+   cd frontend && npm install && npm run dev
+   ```
+
+   Open `http://localhost:5173`. The dev server forwards `/api` (including the WebSocket) to the backend.
+4. To play from phones, connect them to the same Wi-Fi as your computer and open
+   `http://<mac-ip>:5173`, where `<mac-ip>` is your computer's local address.
+
+Other commands, all run inside `frontend/`:
+
+```bash
+npm test         # unit and component tests
+npm run lint     # lint
+npm run build    # type-check and build for production
+```
+
 ## 4. Troubleshooting
 
 | Symptom | Fix |
