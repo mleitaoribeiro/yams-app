@@ -42,7 +42,7 @@ export const en: Messages = {
   'lobby.code': 'Code',
   'lobby.share': 'Share',
   'lobby.shareText': 'Join my Yams game with the code {code}.',
-  'lobby.copied': 'Link copied.',
+  'lobby.copied': 'Link copied',
   'lobby.link': 'Link',
   'lobby.players': 'Players',
   'lobby.host': '(host)',

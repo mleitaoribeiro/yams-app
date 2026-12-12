@@ -40,7 +40,7 @@ export const pt = {
   'lobby.code': 'Código',
   'lobby.share': 'Partilhar',
   'lobby.shareText': 'Entra no meu jogo de Yams com o código {code}.',
-  'lobby.copied': 'Ligação copiada.',
+  'lobby.copied': 'Link copiado',
   'lobby.link': 'Ligação',
   'lobby.players': 'Jogadores',
   'lobby.host': '(anfitrião)',
