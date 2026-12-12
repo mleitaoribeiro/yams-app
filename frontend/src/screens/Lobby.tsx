@@ -99,7 +99,7 @@ export function Lobby({ view, me, onStart, onLeave, onCancel, pending, origin, h
         ) : (
           <p className="hint">{t('lobby.waiting')}</p>
         )}
-        {onCancel && <CancelGame className="btn secondary" disabled={pending} onCancel={onCancel} />}
+        {onCancel && <CancelGame className="btn danger" disabled={pending} onCancel={onCancel} />}
         {onLeave && (
           <button type="button" className="btn secondary" onClick={onLeave}>
             {t('game.leave')}

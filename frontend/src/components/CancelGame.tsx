@@ -22,6 +22,7 @@ export function CancelGame({ onCancel, disabled = false, className }: Props) {
           text={t('cancel.confirm')}
           yesLabel={t('game.cancel')}
           noLabel={t('cancel.no')}
+          danger
           onYes={() => {
             setAsking(false)
             onCancel()

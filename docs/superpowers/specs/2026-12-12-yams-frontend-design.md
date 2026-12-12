@@ -76,7 +76,7 @@ everyone instead.
 | Invalid values | Checked on the phone before sending; message lists the allowed values; Marcar disabled until valid |
 | Triângulo / Quadrado | Sum of all five dice: 0 or 5–30 (backend fixed in `da2756c`) |
 | Box names | AGENTS.md §2 Portuguese column; straights are **Pequena sequência** / **Grande sequência** |
-| Colours | "Game table": felt green `#0f3d2e` background, cream paper `#f6efdf` sheet, gold `#e8b84a` for whose turn it is and Marcar, dice red `#c0392b` for Riscar and errors |
+| Colours | "Arcade" (dark): page `#10141F`, surfaces `#1B2232`, raised surfaces and header/sum rows `#232C40`, text `#E8ECF5`, muted `#7D8AA6`; lime `#B6F23E` (dark text `#1C2A00`) for the turn pill, "＋" and primary buttons; electric blue for the current player's column (cells `#16324A`, header `#3AA8FF` with dark text, as white on it is only 2.6:1); pink `#FF5C93` on a dark pink tint for Riscar, zeros, Cancelar jogo and errors. All are custom properties in `theme.css`, named by role. Body text is at least 4.5:1, large text and icons 3:1 |
 | Joining | Code shown large in the lobby + a share link (`?codigo=XXXXXX`) via the phone's share sheet; no QR |
 | Sync | The server snapshot is the only truth: send a command, redraw from the snapshot that comes back / is pushed. No optimistic updates |
 | Platform | Web app in the phone's browser; no native apps |
@@ -140,7 +140,7 @@ commit.
    `execCommand('copy')`, and the link is always shown as selectable text under the code. If the page
    was opened on `localhost`, the lobby shows "Abre a app pelo endereço da rede (ex.: 192.168.…) para
    o link funcionar noutros telemóveis."
-3. **Jogo** (status `IN_PROGRESS`) — header: "Yams", code, gold pill "Vez de <nome>" ("A tua vez" when
+3. **Jogo** (status `IN_PROGRESS`) — header: "Yams", code, lime pill "Vez de <nome>" ("A tua vez" when
    it is this phone's player). The grid:
    - rows: 1–6, **Soma** (upper total), **Bónus** (35 once reached; "—" while the upper section has
      empty boxes and the total is under 63; 0 once all six are filled under 63 — the backend sends 0
@@ -184,7 +184,7 @@ whose socket is down still learns of the cancel. The offline game has no host an
 ### Entering points
 
 Tap "＋" → bottom sheet "<nome> · <casa>", hint with the allowed range ("0 ou 5 a 30", "0 ou 25",
-"0, 4, 8 … 20"), a number field with `inputmode="numeric"`, **Riscar (0)** (red) and **Marcar** (gold).
+"0, 4, 8 … 20"), a number field with `inputmode="numeric"`, **Riscar (0)** (pink) and **Marcar** (lime).
 Marcar is disabled while the field is empty or invalid; an invalid value shows "Valor inválido. <Casa>
 aceita …". Sends `POST /scores {playerId: currentPlayerId, category, points}`.
 

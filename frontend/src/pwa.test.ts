@@ -14,8 +14,8 @@ describe('offline build', () => {
     const manifest = JSON.parse(readFileSync(join(outDir, 'manifest.webmanifest'), 'utf8'))
     expect(manifest).toMatchObject({
       name: 'Yams',
-      theme_color: '#0f3d2e',
-      background_color: '#0f3d2e',
+      theme_color: '#10141f',
+      background_color: '#10141f',
       display: 'standalone',
       lang: 'pt',
       start_url: '/',

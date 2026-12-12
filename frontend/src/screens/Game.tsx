@@ -98,6 +98,7 @@ export function Game({ view, actions, me, code, live, error, onDismissError, onE
         <UndoControl view={view} actions={actions} />
         <button
           type="button"
+          className="primary"
           disabled={!currentSheet || !canExtraYams(currentSheet) || actions.pending}
           onClick={() => open({ kind: 'extra' })}
         >
