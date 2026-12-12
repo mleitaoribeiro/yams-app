@@ -262,8 +262,9 @@ visit, never mid-game.
   stage copies `dist/` to `/opt/yams/static` and sets `YAMS_STATIC_DIR`. `compose.yaml` then serves the
   whole app on `localhost:8080`.
 - **Render:** a `render.yaml` blueprint for one free Docker web service, `YAMS_HTTP_PORT` set to the
-  port Render routes to, `JAVA_OPTS=-Xmx300m`, health check on `GET /api/v1/...` (builder picks a cheap
-  path). HTTPS and WebSockets (`wss://`) come from Render. Free-plan terms are re-checked before
+  port Render routes to, `JAVA_OPTS=-Xmx300m`, health check on `GET /` (the server has no health
+  endpoint; `/` is served by the same JVM and the static directory is checked at startup, so a 200 proves
+  the server is listening). HTTPS and WebSockets (`wss://`) come from Render. Free-plan terms are re-checked before
   deploying. Deploying needs a Render account and the repo pushed to GitHub — both the user's steps.
 - README and getting-started gain "Deploy to Render".
 
@@ -272,7 +273,7 @@ visit, never mid-game.
 `npm run dev` starts Vite on `0.0.0.0:5173` with a proxy `/api → http://localhost:8080` (`ws: true`).
 Phones open `http://<mac-ip>:5173`; the share link uses `window.location.origin`, so it carries the
 LAN address when the host opened it that way. `npm test` runs Vitest; `npm run build` type-checks and
-builds; `npm run lint` runs ESLint. README and `docs/getting-started.md` gain a frontend section.
+builds; `npm run lint` runs oxlint. README and `docs/getting-started.md` gain a frontend section.
 
 ### Testing
 
@@ -296,5 +297,5 @@ Each phase ends working, tested and committed.
 
 ## Left to the builder
 
-File layout inside `frontend/src`, component split, exact CSS, ESLint/Prettier config, exact wording of
+File layout inside `frontend/src`, component split, exact CSS, oxlint config, exact wording of
 messages beyond the examples above, and the backoff numbers.

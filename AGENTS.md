@@ -11,7 +11,7 @@ dice at the table; the app records scores, enforces the rules, and computes tota
 - Every player uses **their own phone** and joins a **shared game**. Everyone sees every score
   update live.
 - This repository holds the Scala HTTP + WebSocket backend and, in `frontend/`, the web frontend.
-  Code, API, identifiers, logs and docs are in **English**. The frontend lives in `frontend/` and is in **Portuguese and
+  Code, API, identifiers, logs and docs are in **English**. The frontend is in **Portuguese and
   English**; the backend never returns user-facing text, only stable codes the frontend translates.
 - Business rules are the heart of the project. They live in a pure module with no framework
   dependencies and are the most heavily tested code in the repo.
@@ -97,8 +97,9 @@ frontend/                   # phone web app: Vite, React, TypeScript (pt + en); 
 docs/
   getting-started.md        # local setup and a curl walkthrough
   superpowers/specs/        # design documents
-Dockerfile                  # two-stage image: sbt server/stage, then a JRE runtime
+Dockerfile                  # three-stage image: Node builds frontend/, sbt server/stage, then a JRE runtime
 compose.yaml                # local run: docker compose up --build
+render.yaml                 # Render blueprint: one free Docker web service built from the Dockerfile
 ```
 
 Dependency direction is one-way: `server` → `core`. `core` depends on **cats-core only**
@@ -135,7 +136,8 @@ npm run lint                # lint
 npm run build               # type-check and build
 ```
 
-Run `sbt check` before every commit. It must pass with zero warnings.
+Run `sbt check` before every commit. It must pass with zero warnings. A change under `frontend/` must
+also pass `npm test`, `npm run lint` and `npm run build`, run in `frontend/`.
 
 ## 6. Compiler settings
 
@@ -161,7 +163,11 @@ rewrite.scala3.removeOptionalBraces = true
 rewrite.scala3.insertEndMarkerMinLines = 30
 rewrite.rules = [Imports, RedundantBraces, RedundantParens, SortModifiers]
 rewrite.imports.sort = scalastyle
-rewrite.imports.groups = [["yams\\..*"], ["cats\\..*", "fs2\\..*", "org\\.http4s\\..*", "io\\.circe\\..*"], [".*"]]
+rewrite.imports.groups = [
+  ["yams\\..*"],
+  ["cats\\..*", "fs2\\..*", "org\\.http4s\\..*", "io\\.circe\\..*"],
+  [".*"]
+]
 docstrings.style = Asterisk
 trailingCommas = multiple
 
@@ -255,7 +261,7 @@ Never hand-format; run the formatter. Formatting-only changes go in their own co
   `DomainError` is a sealed `enum` with one case per business-rule violation
   (e.g. `CategoryAlreadyFilled`, `StaleTurn`, `InvalidPoints`).
 - `server` maps each `DomainError` case to an HTTP status and a stable machine code
-  (`"CATEGORY_ALREADY_FILLED"`) that the Portuguese frontend translates. Never send exception
+  (`"CATEGORY_ALREADY_FILLED"`) that the frontend (Portuguese and English) translates. Never send exception
   messages or stack traces to clients.
 - Unexpected failures (bugs, infra) stay in `IO`'s error channel, are logged once at the edge,
   and become `500` with a generic body.
@@ -302,13 +308,15 @@ Never hand-format; run the formatter. Formatting-only changes go in their own co
 
 - Branch from `main`: `feature/<short-name>`, `fix/<short-name>`.
 - Small commits, imperative subject ≤ 72 chars (`Add scoring for FullHouse`), body explains why.
-- Each commit compiles and passes `sbt check`.
+- Each commit compiles and passes `sbt check` (and, under `frontend/`, `npm test`, `npm run lint` and
+  `npm run build`).
 - Never commit secrets, `.env`, IDE folders, `target/`, `.bsp/`, `.metals/`, `.bloop/`.
 
 ## 15. Definition of done
 
 A change is done when:
-1. `sbt check` passes with zero warnings.
+1. `sbt check` passes with zero warnings; for `frontend/` changes, `npm test`, `npm run lint` and
+   `npm run build` pass too.
 2. New/changed business rules have tests, including at least one property where it makes sense.
 3. Public `core` API has Scaladoc; the rules spec and this file still match the code.
 4. New error cases have a stable code and an HTTP mapping.

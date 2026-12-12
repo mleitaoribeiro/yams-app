@@ -36,6 +36,9 @@ has the full setup, configuration, a walkthrough of a two-player game with `curl
 - Undo the most recent action, guarded so a stale screen cannot undo someone else's move.
 - Live updates over WebSocket: every player receives the full game snapshot after each change.
 - Printable final result (`Accept: text/plain`).
+- Phone web app in Portuguese and English, with a language switch.
+- Offline play on one phone: everyone shares a single phone and no server is needed.
+- Once loaded, the app opens without internet (service worker); online games need a connection.
 - Idle games are evicted automatically. State is in memory, so nothing survives a restart.
 
 ## Tech stack
