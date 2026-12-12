@@ -47,18 +47,18 @@ export function finishedView(): GameView {
   return { ...base, status: 'FINISHED', players, currentPlayerId: null, sheets, lastAction: null }
 }
 
-/** Ana and Bruno tie for first. */
+/** Bruno wins; Ana and Carla tie for second. Totals are the sum of their parts. */
 export function resultWithTie(): GameResult {
   const sheets: SheetView[] = [
-    { ...emptySheet(ANA), total: 200 },
-    { ...emptySheet(BRUNO), total: 200 },
-    { ...emptySheet(CARLA), total: 150 },
+    { ...emptySheet(ANA), upperTotal: 70, bonus: 35, lowerTotal: 125, total: 230 },
+    { ...emptySheet(BRUNO), upperTotal: 80, bonus: 35, lowerTotal: 126, total: 241 },
+    { ...emptySheet(CARLA), upperTotal: 55, lowerTotal: 175, total: 230 },
   ]
   return {
     standings: [
-      { place: 1, playerId: ANA, name: 'Ana', total: 200 },
-      { place: 1, playerId: BRUNO, name: 'Bruno', total: 200 },
-      { place: 3, playerId: CARLA, name: 'Carla', total: 150 },
+      { place: 1, playerId: BRUNO, name: 'Bruno', total: 241 },
+      { place: 2, playerId: ANA, name: 'Ana', total: 230 },
+      { place: 2, playerId: CARLA, name: 'Carla', total: 230 },
     ],
     sheets,
   }

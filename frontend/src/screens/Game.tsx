@@ -1,11 +1,11 @@
 import { useState, type CSSProperties } from 'react'
 import type { LiveStatus } from '../api/live'
-import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ConnectionBanner } from '../components/ConnectionBanner'
 import { ExtraYamsSheet } from '../components/ExtraYamsSheet'
 import { ScoreEntrySheet } from '../components/ScoreEntrySheet'
 import { lastActionText, ScoreGrid } from '../components/ScoreGrid'
 import { Toast } from '../components/Toast'
+import { UndoControl } from '../components/UndoControl'
 import type { GameActions } from '../game/actions'
 import { canExtraYams, emptyCategories } from '../game/rules'
 import type { Category, GameView } from '../game/types'
@@ -22,12 +22,11 @@ interface Props {
   onDismissError?(): void
 }
 
-type Dialog = { kind: 'entry'; category: Category } | { kind: 'extra' } | { kind: 'undo' } | null
+type Dialog = { kind: 'entry'; category: Category } | { kind: 'extra' } | null
 
 /** What an open dialog was opened for; if the game moves on, the dialog is stale and closes. */
 interface Context {
   turn: string | null
-  last: string
 }
 
 // Room for the header, last-action line and bottom bar around the grid.
@@ -38,12 +37,10 @@ export function Game({ view, actions, me, code, live, error, onDismissError }: P
   const { t } = useT()
   const [opened, setOpened] = useState<{ dialog: Dialog; context: Context }>({
     dialog: null,
-    context: { turn: null, last: '' },
+    context: { turn: null },
   })
-  const now: Context = { turn: view.currentPlayerId ?? null, last: JSON.stringify(view.lastAction) }
-  const stale =
-    opened.dialog !== null &&
-    (opened.dialog.kind === 'undo' ? opened.context.last !== now.last : opened.context.turn !== now.turn)
+  const now: Context = { turn: view.currentPlayerId ?? null }
+  const stale = opened.dialog !== null && opened.context.turn !== now.turn
   const dialog = stale ? null : opened.dialog
   const open = (next: Dialog) => setOpened({ dialog: next, context: now })
   const close = () => setOpened((o) => ({ ...o, dialog: null }))
@@ -74,13 +71,7 @@ export function Game({ view, actions, me, code, live, error, onDismissError }: P
       {error && <Toast message={error} onDismiss={() => onDismissError?.()} />}
       <ScoreGrid view={view} me={me} onPick={(category) => open({ kind: 'entry', category })} />
       <div className="bottom-bar">
-        <button
-          type="button"
-          disabled={!view.lastAction || actions.pending}
-          onClick={() => open({ kind: 'undo' })}
-        >
-          {t('game.undo')}
-        </button>
+        <UndoControl view={view} actions={actions} />
         <button
           type="button"
           disabled={!currentSheet || !canExtraYams(currentSheet) || actions.pending}
@@ -105,16 +96,6 @@ export function Game({ view, actions, me, code, live, error, onDismissError }: P
           pending={actions.pending}
           onConfirm={(crossOut) => run(actions.extraYams(crossOut))}
           onClose={close}
-        />
-      )}
-      {dialog?.kind === 'undo' && (
-        <ConfirmDialog
-          text={t('undo.confirm', { description: lastLine ?? '' })}
-          yesLabel={t('undo.yes')}
-          noLabel={t('undo.no')}
-          disabled={actions.pending}
-          onYes={() => run(actions.undo())}
-          onNo={close}
         />
       )}
     </main>
