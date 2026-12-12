@@ -30,7 +30,7 @@ export function connectLive(opts: LiveOptions): { close(): void } {
   let timer: ReturnType<typeof setTimeout> | undefined
   let delay = FirstDelayMs
   let intentionallyClosed = false
-  let isOpen = false
+  let isConnecting = false
 
   const detach = (s: WebSocket) => {
     s.onopen = null
@@ -39,40 +39,64 @@ export function connectLive(opts: LiveOptions): { close(): void } {
     s.onerror = null
   }
 
-  const connect = () => {
+  const scheduleRetry = () => {
+    isConnecting = false
+    opts.onStatus('down')
+    opts.onGiveUpCheck()
+    timer = setTimeout(connect, delay)
+    delay = Math.min(delay * 2, MaxDelayMs)
+  }
+
+  const parseView = (data: string): GameView | undefined => {
+    try {
+      const parsed: unknown = JSON.parse(data)
+      const isView =
+        typeof parsed === 'object' && parsed !== null && typeof (parsed as { status?: unknown }).status === 'string'
+      return isView ? (parsed as GameView) : undefined
+    } catch {
+      // Not JSON: ignore the frame rather than crash the connection.
+      return undefined
+    }
+  }
+
+  function connect() {
     timer = undefined
     opts.onStatus('connecting')
-    const s = makeSocket(url)
+    let s: WebSocket
+    try {
+      s = makeSocket(url)
+    } catch {
+      socket = undefined
+      scheduleRetry()
+      return
+    }
     socket = s
+    isConnecting = true
     s.onopen = () => {
-      isOpen = true
+      isConnecting = false
       delay = FirstDelayMs
       opts.onStatus('open')
     }
     s.onmessage = (event: MessageEvent<string>) => {
-      try {
-        opts.onView(JSON.parse(event.data) as GameView)
-      } catch {
-        // Not JSON: ignore the frame rather than crash the connection.
-      }
+      const view = parseView(event.data)
+      if (view) opts.onView(view)
     }
     s.onclose = () => {
       if (intentionallyClosed || socket !== s) return
-      isOpen = false
-      opts.onStatus('down')
-      opts.onGiveUpCheck()
-      timer = setTimeout(connect, delay)
-      delay = Math.min(delay * 2, MaxDelayMs)
+      scheduleRetry()
     }
   }
 
+  // After sleep a socket can still claim to be open yet be dead, so on wake always replace it,
+  // unless a handshake is already in flight.
   const onVisibility = () => {
-    if (document.visibilityState !== 'visible' || intentionallyClosed || isOpen) return
+    if (document.visibilityState !== 'visible' || intentionallyClosed || isConnecting) return
     if (timer !== undefined) clearTimeout(timer)
     if (socket) {
       detach(socket)
       socket.close()
     }
+    delay = FirstDelayMs
     connect()
     opts.onGiveUpCheck()
   }

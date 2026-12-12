@@ -121,12 +121,92 @@ describe('connectLive', () => {
     expect(FakeSocket.instances).toHaveLength(2)
   })
 
-  it('does nothing on visibility when the socket is open', () => {
+  it('replaces a socket that still claims to be open when the page becomes visible', () => {
     const { onGiveUpCheck } = setup()
-    FakeSocket.instances[0]!.open()
+    const old = FakeSocket.instances[0]!
+    old.open()
+    setVisibility('visible')
+    expect(old.closed).toBe(true)
+    expect(FakeSocket.instances).toHaveLength(2)
+    expect(onGiveUpCheck).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves a socket that is still connecting alone on visible', () => {
+    const { onGiveUpCheck } = setup()
     setVisibility('visible')
     expect(FakeSocket.instances).toHaveLength(1)
+    expect(FakeSocket.instances[0]!.closed).toBe(false)
     expect(onGiveUpCheck).not.toHaveBeenCalled()
+  })
+
+  it('does nothing when the page becomes hidden', () => {
+    const { onGiveUpCheck } = setup()
+    FakeSocket.instances[0]!.open()
+    setVisibility('hidden')
+    expect(FakeSocket.instances).toHaveLength(1)
+    expect(FakeSocket.instances[0]!.closed).toBe(false)
+    expect(onGiveUpCheck).not.toHaveBeenCalled()
+  })
+
+  it('resets the backoff when replacing the socket on wake', () => {
+    setup()
+    for (let i = 0; i < 3; i++) {
+      FakeSocket.instances.at(-1)!.close()
+      vi.advanceTimersByTime(10000)
+    }
+    FakeSocket.instances.at(-1)!.close()
+    setVisibility('visible')
+    FakeSocket.instances.at(-1)!.close()
+    const n = FakeSocket.instances.length
+    vi.advanceTimersByTime(1000)
+    expect(FakeSocket.instances).toHaveLength(n + 1)
+  })
+
+  it('ignores frames that are not game objects', () => {
+    const { onView } = setup()
+    const socket = FakeSocket.instances[0]!
+    for (const frame of ['null', '123', '"x"', '{}', '{"status":1}']) socket.message(frame)
+    expect(onView).not.toHaveBeenCalled()
+  })
+
+  it('does not swallow an exception thrown by onView', () => {
+    const onView = vi.fn(() => {
+      throw new Error('consumer bug')
+    })
+    const h = connectLive({
+      gameId: 'g',
+      token: 't',
+      onView,
+      onStatus: vi.fn(),
+      onGiveUpCheck: vi.fn(),
+      makeSocket: makeFakeSocket,
+      location,
+    })
+    handles.push(h)
+    expect(() => FakeSocket.instances[0]!.message(JSON.stringify(inProgressView()))).toThrow('consumer bug')
+  })
+
+  it('keeps retrying when makeSocket throws', () => {
+    let calls = 0
+    const onGiveUpCheck = vi.fn()
+    const h = connectLive({
+      gameId: 'g',
+      token: 't',
+      onView: vi.fn(),
+      onStatus: vi.fn(),
+      onGiveUpCheck,
+      makeSocket: (url) => {
+        calls++
+        if (calls === 1) throw new Error('boom')
+        return makeFakeSocket(url)
+      },
+      location,
+    })
+    handles.push(h)
+    expect(FakeSocket.instances).toHaveLength(0)
+    expect(onGiveUpCheck).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1000)
+    expect(FakeSocket.instances).toHaveLength(1)
   })
 
   it('stops reconnecting after close()', () => {
