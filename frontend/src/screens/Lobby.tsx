@@ -23,6 +23,7 @@ function copyWithTextarea(text: string): boolean {
   area.style.opacity = '0'
   document.body.appendChild(area)
   area.select()
+  area.setSelectionRange(0, text.length) // plain select() is not enough on iOS
   try {
     return document.execCommand('copy')
   } catch {
@@ -32,6 +33,10 @@ function copyWithTextarea(text: string): boolean {
   }
 }
 
+function isAbort(e: unknown): boolean {
+  return typeof e === 'object' && e !== null && 'name' in e && e.name === 'AbortError'
+}
+
 function defaultShare(): ((data: ShareData) => Promise<void>) | undefined {
   return typeof navigator.share === 'function' ? (data) => navigator.share(data) : undefined
 }
@@ -39,7 +44,7 @@ function defaultShare(): ((data: ShareData) => Promise<void>) | undefined {
 /** The waiting room: the code and link to hand out, who has joined, and Começar for the host. */
 export function Lobby({ view, me, onStart, pending, origin, hostname, share, copy }: LobbyProps) {
   const { t } = useT()
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<boolean | null>(null)
   const link = shareLink(origin, view.joinCode)
   const isHost = view.hostId === me
 
@@ -49,8 +54,10 @@ export function Lobby({ view, me, onStart, pending, origin, hostname, share, cop
       try {
         await doShare({ text: t('lobby.shareText', { code: view.joinCode }), url: link })
         return
-      } catch {
-        // Cancelled or refused by the browser: fall back to copying.
+      } catch (e) {
+        // Cancelling the share sheet is the user's choice: do not copy behind their back.
+        if (isAbort(e)) return
+        // Any other failure (unsupported data, permission): fall back to copying.
       }
     }
     setCopied((copy ?? copyWithTextarea)(link))
@@ -68,7 +75,7 @@ export function Lobby({ view, me, onStart, pending, origin, hostname, share, cop
           {t('lobby.share')}
         </button>
         <p role="status" className="hint">
-          {copied ? t('lobby.copied') : ''}
+          {copied === null ? '' : copied ? t('lobby.copied') : t('lobby.copyFailed')}
         </p>
         {isLocalhost(hostname) && <p className="hint">{t('lobby.localhost')}</p>}
         <h2 className="section-title">{t('lobby.players')}</h2>

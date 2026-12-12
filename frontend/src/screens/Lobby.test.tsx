@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '../i18n/I18n'
 import { lobbyView } from '../test/fixtures'
@@ -56,31 +56,43 @@ describe('Lobby', () => {
     expect(screen.getByText('À espera que o anfitrião comece…')).toBeInTheDocument()
   })
 
-  it('shares the link with the Web Share API when available', () => {
+  it('shares the link and a text with the code through the Web Share API', () => {
     const p = setup()
     fireEvent.click(screen.getByRole('button', { name: 'Partilhar' }))
-    expect(p.share).toHaveBeenCalledWith(expect.objectContaining({ url: LINK }))
+    expect(p.share).toHaveBeenCalledWith({
+      text: 'Entra no meu jogo de Yams com o código K7Q2MX.',
+      url: LINK,
+    })
     expect(p.copy).not.toHaveBeenCalled()
   })
 
-  it('copies the link and confirms when sharing is not available', () => {
-    const copy = vi.fn().mockReturnValue(true)
-    render(
-      <I18nProvider>
-        <Lobby
-          view={lobbyView()}
-          me="p-ana"
-          onStart={vi.fn()}
-          pending={false}
-          origin="https://y.onrender.com"
-          hostname="y.onrender.com"
-          copy={copy}
-        />
-      </I18nProvider>,
-    )
+  it('does nothing when the share sheet is cancelled', async () => {
+    const p = setup({ share: vi.fn().mockRejectedValue(new DOMException('x', 'AbortError')) })
     fireEvent.click(screen.getByRole('button', { name: 'Partilhar' }))
-    expect(copy).toHaveBeenCalledWith(LINK)
+    await waitFor(() => expect(p.share).toHaveBeenCalled())
+    await Promise.resolve()
+    expect(p.copy).not.toHaveBeenCalled()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('copies the link when sharing fails for another reason', async () => {
+    const p = setup({ share: vi.fn().mockRejectedValue(new Error('x')) })
+    fireEvent.click(screen.getByRole('button', { name: 'Partilhar' }))
+    expect(await screen.findByText('Link copiado')).toBeInTheDocument()
+    expect(p.copy).toHaveBeenCalledWith(LINK)
+  })
+
+  it('copies the link and confirms when sharing is not available', () => {
+    const p = setup({ share: undefined })
+    fireEvent.click(screen.getByRole('button', { name: 'Partilhar' }))
+    expect(p.copy).toHaveBeenCalledWith(LINK)
     expect(screen.getByRole('status')).toHaveTextContent('Link copiado')
+  })
+
+  it('tells the user to select the link when copying fails', () => {
+    setup({ share: undefined, copy: vi.fn().mockReturnValue(false) })
+    fireEvent.click(screen.getByRole('button', { name: 'Partilhar' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Não foi possível copiar — seleciona o link acima.')
   })
 
   it('warns on localhost', () => {

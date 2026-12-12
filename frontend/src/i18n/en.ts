@@ -44,6 +44,7 @@ export const en: Messages = {
   'lobby.shareText': 'Join my Yams game with the code {code}.',
   'lobby.copied': 'Link copied',
   'lobby.link': 'Link',
+  'lobby.copyFailed': 'Couldn\'t copy — select the link above.',
   'lobby.players': 'Players',
   'lobby.host': '(host)',
   'lobby.start': 'Start',
