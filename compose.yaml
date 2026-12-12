@@ -1,4 +1,5 @@
-# Runs the Yams backend locally: `docker compose up --build`, then http://localhost:8080/api/v1.
+# Runs the whole Yams app locally: `docker compose up --build`, then http://localhost:8080
+# (the API is under /api/v1).
 # Game state is in memory, so `docker compose down` (or any restart) clears every game.
 services:
   yams-server:

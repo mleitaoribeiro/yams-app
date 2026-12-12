@@ -1,4 +1,4 @@
-# Only build.sbt, project/ and modules/ are needed to build the image.
+# Only build.sbt, project/, modules/ and frontend/ (sources) are needed to build the image.
 .git
 .claude
 .bsp
@@ -7,6 +7,8 @@
 .idea
 .vscode
 **/target
+frontend/node_modules
+frontend/dist
 docs
 *.md
 Dockerfile

@@ -32,7 +32,8 @@ docker compose up --build
 
 The first build downloads sbt, the JDK image and every dependency, so it takes a few minutes. Later
 builds reuse the BuildKit cache and only recompile. When you see `Server started host=0.0.0.0 port=8080`,
-the API is at `http://localhost:8080/api/v1`.
+the whole app is at `http://localhost:8080` and the API at `http://localhost:8080/api/v1`. To play from
+phones on the same Wi-Fi, open `http://<mac-ip>:8080` (find the address with `ipconfig getifaddr en0`).
 
 Useful variants:
 
@@ -61,9 +62,11 @@ For a one-off change: `YAMS_HTTP_PORT=9090 docker compose up --build`.
 
 ### What is in the image
 
-`Dockerfile` has two stages. The build stage uses Zulu JDK 21 and sbt 1.13.1 to run `sbt server/stage`,
-which lays out the app as `bin/yams-server` plus `lib/*.jar`. The runtime stage copies that onto a
-Zulu JRE 21 image and runs it as an unprivileged `yams` user. To build the image without Compose:
+`Dockerfile` has three stages. The web stage uses Node 26.14.0 to run `npm ci` and `npm run build` in
+`frontend/` (tests and lint are left to CI). The build stage uses Zulu JDK 21 and sbt 1.13.1 to run
+`sbt server/stage`, which lays out the app as `bin/yams-server` plus `lib/*.jar`. The runtime stage copies
+both onto a Zulu JRE 21 image, puts the built frontend in `/opt/yams/static` (`YAMS_STATIC_DIR`), and runs
+the server as an unprivileged `yams` user. To build the image without Compose:
 
 ```bash
 docker build -t yams-server:local .
@@ -251,7 +254,21 @@ npm run lint     # lint
 npm run build    # type-check and build for production
 ```
 
-## 5. Troubleshooting
+## 5. Deploy to Render
+
+[Render](https://render.com) can host the whole app for free, with HTTPS (and `wss://` for live updates).
+The blueprint [`render.yaml`](../render.yaml) sets up one free Docker web service. These steps are yours:
+
+1. Push the repository to GitHub.
+2. Create a Render account.
+3. Choose **New → Blueprint** and pick the repository. Render builds the image from the `Dockerfile` and
+   gives you an address ending in `.onrender.com`. Open it on any phone.
+4. Pushes to the default branch redeploy automatically.
+
+The free service sleeps after about 15 minutes without traffic, and the first load after that takes about
+a minute. Games are kept in memory, so they are lost when the service sleeps or restarts.
+
+## 6. Troubleshooting
 
 | Symptom | Fix |
 |---------|-----|

@@ -22,7 +22,9 @@ With sbt (JDK 21 and sbt 1.13.1, see below):
 sbt server/run
 ```
 
-Either way, the API is at `http://localhost:8080/api/v1`. **[docs/getting-started.md](docs/getting-started.md)**
+With Docker, the image also contains the phone web app, so the whole app is at `http://localhost:8080`
+(phones on the same Wi-Fi: `http://<mac-ip>:8080`). With sbt, only the API is served unless you set
+`YAMS_STATIC_DIR`. Either way, the API is at `http://localhost:8080/api/v1`. **[docs/getting-started.md](docs/getting-started.md)**
 has the full setup, configuration, a walkthrough of a two-player game with `curl`, and troubleshooting.
 
 ## Features
@@ -59,6 +61,21 @@ npm test         # unit and component tests
 
 To use it from phones, put them on the same Wi-Fi as your computer and open `http://<mac-ip>:5173`.
 
+## Deploy to Render
+
+[Render](https://render.com) can host the whole app for free, with HTTPS. [`render.yaml`](render.yaml)
+describes one free Docker web service built from the `Dockerfile`. These steps are yours to do:
+
+1. Push this repository to GitHub.
+2. Create a Render account.
+3. In the Render dashboard choose **New → Blueprint** and pick the repository. Render builds the image
+   and gives you an address ending in `.onrender.com`. Open it on any phone.
+4. Later pushes to the default branch redeploy automatically.
+
+Caveats of the free plan: the service sleeps after about 15 minutes without traffic, and the first load
+after that takes about a minute. Games are kept in memory, so they are lost whenever the service sleeps
+or restarts.
+
 ## Project layout
 
 ```
@@ -70,7 +87,8 @@ docs/
   getting-started.md        local setup
   superpowers/specs/        design spec, including the game rules (source of truth for scoring)
   superpowers/plans/        implementation plan
-Dockerfile, compose.yaml    container build and local run
+Dockerfile, compose.yaml    container build (server + frontend) and local run
+render.yaml                 Render blueprint
 ```
 
 ## Configuration

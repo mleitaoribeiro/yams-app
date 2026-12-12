@@ -1,0 +1,15 @@
+# Render blueprint: one free Docker web service built from the Dockerfile in this repo.
+# Render sends traffic to port 10000; the free plan sleeps after about 15 minutes without traffic.
+# No secrets are needed.
+services:
+  - type: web
+    name: yams
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /
+    envVars:
+      - key: YAMS_HTTP_PORT
+        value: "10000"
+      - key: JAVA_OPTS
+        value: -Xmx300m
