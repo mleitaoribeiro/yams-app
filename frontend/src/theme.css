@@ -171,8 +171,10 @@ body {
 
 .score-grid thead th:first-child { left: 0; z-index: 3; }
 
-.score-grid thead th:not(:first-child) {
+.score-grid .name-cap {
+  display: block;
   max-width: 7rem;
+  margin: 0 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -248,3 +250,49 @@ body {
 .sheet-cross { background: var(--red-soft); color: var(--red); }
 .sheet-mark { background: var(--gold); color: var(--ink); }
 .sheet-actions button:disabled { opacity: 0.45; }
+
+/* Game screen */
+.game { max-width: 480px; margin: 0 auto; padding: 56px 12px 16px; min-height: 100dvh; }
+.game-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.game-title { margin: 0; font-size: 1.25rem; color: var(--gold); }
+.game-code { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.2em; }
+.turn-pill { padding: 4px 12px; border-radius: 999px; background: var(--gold); color: var(--ink); font-weight: 700; font-size: 0.875rem; }
+.last-line { min-height: 1.5rem; margin: 4px 0 8px; font-size: 0.875rem; color: var(--paper-2); }
+.game .grid-wrap { background: var(--paper); color: var(--ink); border-radius: 14px; }
+.bottom-bar { display: flex; gap: 10px; margin-top: 12px; }
+.bottom-bar button {
+  flex: 1;
+  min-height: 48px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--paper);
+  background: var(--felt-2);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.bottom-bar button:disabled { opacity: 0.45; cursor: not-allowed; }
+.banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  padding: 10px 12px;
+  text-align: center;
+  background: var(--red-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+.choice-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.choice-list button {
+  min-height: 44px;
+  padding: 0 14px;
+  color: var(--ink);
+  background: var(--paper-2);
+  border: 2px solid var(--rule);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.choice-list button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); font-weight: 700; }
+.sheet-no { background: var(--paper-2); color: var(--ink); }
