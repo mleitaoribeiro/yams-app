@@ -1,0 +1,127 @@
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as api from '../api/client'
+import { FakeSocket } from '../test/fakeSocket'
+import { finishedView, inProgressView, resultWithTie } from '../test/fixtures'
+import { useOnlineGame } from './useOnlineGame'
+
+vi.mock('../api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/client')>()
+  return {
+    ApiError: actual.ApiError,
+    createGame: vi.fn(),
+    joinGame: vi.fn(),
+    getGame: vi.fn(),
+    startGame: vi.fn(),
+    scoreBox: vi.fn(),
+    extraYams: vi.fn(),
+    undo: vi.fn(),
+    getResult: vi.fn(),
+  }
+})
+
+const m = vi.mocked(api)
+const stored = { gameId: 'g-1', playerId: 'p-ana', playerToken: 'tok' }
+
+beforeEach(() => {
+  localStorage.clear()
+  FakeSocket.reset()
+  vi.stubGlobal('WebSocket', FakeSocket)
+  vi.resetAllMocks()
+  localStorage.setItem('yams.session', JSON.stringify(stored))
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('useOnlineGame', () => {
+  it('clears the session and reports gone when the game no longer exists', async () => {
+    m.getGame.mockRejectedValue(new api.ApiError('UNKNOWN_GAME', 404))
+    const { result } = renderHook(() => useOnlineGame())
+    await waitFor(() => expect(result.current.state.gone).toBe(true))
+    expect(localStorage.getItem('yams.session')).toBeNull()
+    expect(result.current.state.session).toBeNull()
+  })
+
+  it('score sends the current player id', async () => {
+    m.getGame.mockResolvedValue(inProgressView())
+    m.scoreBox.mockResolvedValue(inProgressView({ currentPlayerId: 'p-bruno' }))
+    const { result } = renderHook(() => useOnlineGame())
+    await waitFor(() => expect(result.current.state.view).not.toBeNull())
+    await act(() => result.current.actions.score('FULL_HOUSE', 25))
+    expect(m.scoreBox).toHaveBeenCalledWith('g-1', 'tok', 'p-ana', 'FULL_HOUSE', 25)
+    expect(result.current.state.view?.currentPlayerId).toBe('p-bruno')
+    expect(result.current.state.pending).toBe(false)
+  })
+
+  it('undo sends the player of the last action', async () => {
+    const last = { type: 'SCORED', playerId: 'p-bruno', enteredBy: 'p-ana', category: 'ONES', points: 3 } as const
+    m.getGame.mockResolvedValue(inProgressView({ lastAction: last }))
+    m.undo.mockResolvedValue(inProgressView())
+    const { result } = renderHook(() => useOnlineGame())
+    await waitFor(() => expect(result.current.state.view).not.toBeNull())
+    await act(() => result.current.actions.undo())
+    expect(m.undo).toHaveBeenCalledWith('g-1', 'tok', 'p-bruno')
+  })
+
+  it('fetches the result once when a pushed view is finished', async () => {
+    m.getGame.mockResolvedValue(inProgressView())
+    m.getResult.mockResolvedValue(resultWithTie())
+    const { result } = renderHook(() => useOnlineGame())
+    await waitFor(() => expect(result.current.state.view).not.toBeNull())
+    act(() => {
+      FakeSocket.instances[0]?.open()
+      FakeSocket.instances[0]?.message(JSON.stringify(finishedView()))
+    })
+    await waitFor(() => expect(result.current.state.result).not.toBeNull())
+    expect(m.getResult).toHaveBeenCalledTimes(1)
+  })
+
+  it('STALE_TURN shows the message and refreshes the view once', async () => {
+    m.getGame.mockResolvedValueOnce(inProgressView())
+    m.scoreBox.mockRejectedValue(new api.ApiError('STALE_TURN', 409))
+    const { result } = renderHook(() => useOnlineGame())
+    await waitFor(() => expect(result.current.state.view).not.toBeNull())
+    m.getGame.mockClear()
+    m.getGame.mockResolvedValue(inProgressView({ currentPlayerId: 'p-bruno' }))
+    await act(() => result.current.actions.score('ONES', 3))
+    expect(result.current.state.error?.key).toBe('error.STALE_TURN')
+    expect(m.getGame).toHaveBeenCalledTimes(1)
+    expect(result.current.state.view?.currentPlayerId).toBe('p-bruno')
+  })
+
+  it('give-up check on NETWORK keeps the session; success shows the view', async () => {
+    m.getGame.mockResolvedValue(inProgressView())
+    const { result } = renderHook(() => useOnlineGame())
+    await waitFor(() => expect(result.current.state.view).not.toBeNull())
+    m.getGame.mockRejectedValue(new api.ApiError('NETWORK', 0))
+    act(() => FakeSocket.instances[0]?.close())
+    await act(() => Promise.resolve())
+    expect(result.current.state.gone).toBe(false)
+    expect(localStorage.getItem('yams.session')).not.toBeNull()
+  })
+
+  it('create saves the session and opens the game; leave clears it and closes the socket', async () => {
+    localStorage.clear()
+    m.createGame.mockResolvedValue({ gameId: 'g-1', joinCode: 'K7Q2MX', playerId: 'p-ana', playerToken: 'tok' })
+    m.getGame.mockResolvedValue(inProgressView())
+    const { result } = renderHook(() => useOnlineGame())
+    await act(() => result.current.create('Ana'))
+    expect(JSON.parse(localStorage.getItem('yams.session') ?? 'null')).toEqual(stored)
+    await waitFor(() => expect(result.current.state.view).not.toBeNull())
+    const socket = FakeSocket.instances[0]
+    act(() => result.current.leave())
+    expect(localStorage.getItem('yams.session')).toBeNull()
+    expect(result.current.state.session).toBeNull()
+    expect(socket?.closed).toBe(true)
+  })
+
+  it('closes the socket on unmount', async () => {
+    m.getGame.mockResolvedValue(inProgressView())
+    const { result, unmount } = renderHook(() => useOnlineGame())
+    await waitFor(() => expect(result.current.state.view).not.toBeNull())
+    unmount()
+    expect(FakeSocket.instances[0]?.closed).toBe(true)
+  })
+})
