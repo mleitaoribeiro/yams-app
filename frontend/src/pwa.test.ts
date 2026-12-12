@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { build } from 'vite'
@@ -17,13 +17,15 @@ describe('offline build', () => {
       theme_color: '#0f3d2e',
       background_color: '#0f3d2e',
       display: 'standalone',
+      lang: 'pt',
       start_url: '/',
     })
 
     const sw = readFileSync(join(outDir, 'sw.js'), 'utf8')
-    expect(sw).toContain('index.html')
-    expect(sw).not.toContain('/api/')
-    const others = readdirSync(outDir).filter((f) => f.startsWith('workbox-'))
-    for (const f of others) expect(readFileSync(join(outDir, f), 'utf8')).not.toContain('/api/')
+    // The denylist is emitted as regex text, so a plain "no /api/" check would pass without it.
+    expect(sw).toMatch(/denylist:\s*\[\s*\/\^\\\/api\\\/\//)
+    const urls = [...sw.matchAll(/\{\s*"?url"?:\s*"([^"]+)"/g)].map((m) => m[1])
+    expect(urls).toContain('index.html')
+    expect(urls.filter((u) => u.includes('api'))).toEqual([])
   }, 60_000)
 })

@@ -14,9 +14,11 @@ export default defineConfig({
       workbox: {
         navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
+        globIgnores: ['icons/icon-maskable.svg'],
       },
       manifest: {
         name: 'Yams',
+        lang: 'pt',
         short_name: 'Yams',
         start_url: '/',
         scope: '/',
