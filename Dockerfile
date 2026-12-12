@@ -43,8 +43,9 @@ RUN --mount=type=cache,target=/root/.cache/coursier \
 
 FROM azul/zulu-openjdk:21-jre
 RUN groupadd --system yams && useradd --system --gid yams --home-dir /opt/yams yams
-COPY --from=build --chown=yams:yams /app/modules/server/target/universal/stage /opt/yams
-COPY --from=web --chown=yams:yams /web/dist /opt/yams/static
+# Owned by root, so the server user can read the app but not change it. The game state lives in memory.
+COPY --from=build /app/modules/server/target/universal/stage /opt/yams
+COPY --from=web /web/dist /opt/yams/static
 USER yams
 WORKDIR /opt/yams
 
