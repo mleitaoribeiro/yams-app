@@ -126,3 +126,69 @@ body {
 
 .section-title { margin: 8px 0 0; font-size: 1rem; }
 .player-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+
+/* Score grid */
+.grid-wrap {
+  overflow-x: auto;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 30%);
+}
+
+.score-grid { border-collapse: separate; border-spacing: 0; width: 100%; }
+
+.score-grid th,
+.score-grid td {
+  min-width: 64px;
+  height: 44px;
+  padding: 0 8px;
+  text-align: center;
+  border-bottom: 1px solid var(--rule);
+}
+
+.score-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--paper-2);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.score-grid tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 96px;
+  text-align: left;
+  background: var(--paper);
+  font-weight: 600;
+}
+
+.score-grid thead th:first-child { left: 0; z-index: 3; }
+.score-grid .turn { background: var(--gold-soft); }
+.score-grid thead th.turn { background: var(--gold); color: var(--ink); }
+.score-grid .crossed { color: var(--red); }
+.score-grid .empty { color: var(--rule); }
+.score-grid tr.sum th,
+.score-grid tr.sum td { background: var(--paper-2); font-weight: 700; }
+.score-grid tr.sum td.turn { background: var(--gold-soft); }
+
+.score-grid .add {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--felt-2);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.score-grid td.last { animation: last-flash 1.6s ease-out; }
+
+@keyframes last-flash {
+  from { background: var(--gold); }
+}

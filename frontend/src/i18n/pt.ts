@@ -58,6 +58,7 @@ export const pt = {
   'game.undo': 'Anular',
   'game.extraYams': 'Yams extra',
   'game.pending': '—',
+  'game.addLabel': 'Marcar {category} — {name}',
 
   'last.scored': '{player} · {category}: {points}',
   'last.crossed': '{player} · {category}: riscado',

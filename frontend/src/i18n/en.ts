@@ -60,6 +60,7 @@ export const en: Messages = {
   'game.undo': 'Undo',
   'game.extraYams': 'Extra Yams',
   'game.pending': '—',
+  'game.addLabel': 'Score {category} — {name}',
 
   'last.scored': '{player} · {category}: {points}',
   'last.crossed': '{player} · {category}: crossed out',
