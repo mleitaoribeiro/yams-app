@@ -89,6 +89,21 @@ test('?codigo= opens the join form filled', () => {
   expect(screen.getByLabelText('Código')).toHaveValue('K7Q2MX')
 })
 
+test('the share-link code is forgotten once joined, so Novo jogo does not prefill it', async () => {
+  window.history.replaceState(null, '', '/?codigo=K7Q2MX')
+  m.joinGame.mockResolvedValue(joined)
+  m.getGame.mockResolvedValue(finishedView())
+  m.getResult.mockResolvedValue(resultWithTie())
+  renderApp()
+  await userEvent.type(screen.getByLabelText('O teu nome'), 'Ana')
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Novo jogo' }))
+  expect(await screen.findByLabelText('O teu nome')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Código')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar num jogo' }))
+  expect(screen.getByLabelText('Código')).toHaveValue('')
+})
+
 test('a vanished game shows the gone message', async () => {
   localStorage.setItem('yams.session', JSON.stringify(stored))
   m.getGame.mockRejectedValue(new api.ApiError('UNKNOWN_GAME', 404))

@@ -46,11 +46,18 @@ export default function App() {
   const online = useIsOnline()
   const { state } = game
   // Read once: the link's code only pre-fills the first join form; the address bar is left alone.
-  const [initialCode] = useState(() => codeFromUrl(window.location.search))
+  // It is forgotten once a game is joined or created, so a later "Novo jogo" starts with an empty form.
+  const [initialCode, setInitialCode] = useState(() => codeFromUrl(window.location.search))
   const entering = useRef(false)
   // A share link only overrides the stored game that was open when the page loaded.
   const [loadedGameId] = useState(() => game.state.session?.gameId)
   const [goneDismissed, setGoneDismissed] = useState(false)
+  const joinedGameId = state.session?.gameId
+  const joinedCode = state.view?.joinCode
+  // Adjusting state while rendering is the supported way to derive it from other state.
+  if (initialCode !== null && joinedGameId !== undefined) {
+    if (joinedGameId !== loadedGameId || joinedCode === initialCode) setInitialCode(null)
+  }
 
   const translate = useCallback(
     (error: NonNullable<OnlineState['error']>): string => {
