@@ -34,6 +34,7 @@ export const pt = {
   'home.offline': 'Jogar neste telemóvel',
   'home.continueOffline': 'Continuar jogo neste telemóvel',
   'home.noInternet': 'Sem internet — joga neste telemóvel.',
+  'home.nameHint': 'O nome tem de ter entre 1 e 20 caracteres.',
   'home.gameGone': 'Esse jogo já não existe.',
 
   'lobby.code': 'Código',

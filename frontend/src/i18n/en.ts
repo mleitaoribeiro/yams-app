@@ -36,6 +36,7 @@ export const en: Messages = {
   'home.offline': 'Play on this phone',
   'home.continueOffline': 'Continue game on this phone',
   'home.noInternet': 'No internet — play on this phone.',
+  'home.nameHint': 'The name must be 1 to 20 characters.',
   'home.gameGone': 'That game no longer exists.',
 
   'lobby.code': 'Code',
