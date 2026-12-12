@@ -181,6 +181,9 @@ curl -s -X POST $API/games/$GAME/start -H "X-Player-Token: $ANA_TOKEN" | jq .sta
 # "IN_PROGRESS"
 ```
 
+(Ana can instead end the game for everyone with `POST $API/games/$GAME/cancel` and the same header: the
+snapshot's `status` becomes `"CANCELLED"` and every other command answers `409 GAME_CANCELLED`.)
+
 **Ana scores a Full House.** `playerId` names the player whose turn the sender sees:
 
 ```bash

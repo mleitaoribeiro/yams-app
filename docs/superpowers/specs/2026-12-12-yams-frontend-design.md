@@ -21,6 +21,8 @@ everyone instead.
 - Create a game, join a game (code typed or via a share link), lobby with live player list, host starts.
 - Score sheet for all players on one screen, the current player's column highlighted.
 - Enter a score by typing it; cross out (Riscar); Yams extra; undo (Anular) the most recent action.
+- Leave a game's screen at any time and come back to it later without affecting anyone else.
+- The host can cancel the game for everyone.
 - Live updates from the other phones; survive a page reload and a dropped connection.
 - Final ranking, ties sharing a place.
 - Every backend error code shown as a message in the phone's language.
@@ -126,10 +128,13 @@ commit.
    `/?codigo=K7Q2MX` pre-fills the code and shows the join form. A third button, **Jogar neste
    telemóvel**, starts an offline game (see Offline mode). A **PT | EN** switch sits in the corner.
    With no connection, the online buttons are disabled with "Sem internet — joga neste telemóvel.".
+   While a stored game was left (see Leaving and coming back), a **Voltar ao jogo <código>** button
+   at the top reconnects to it.
 2. **Sala de espera** (status `LOBBY`) — code shown large, **Partilhar** button (Web Share API with the
    link; falls back to copying the link), live list of players in join order with the host marked
    "(anfitrião)". Host sees **Começar**, enabled from one player on (solo play is allowed, as in the
-   backend); others see "À espera que o anfitrião comece…".
+   backend); others see "À espera que o anfitrião comece…". Everyone sees **Sair do jogo**; the host
+   also sees **Cancelar jogo**.
    *Sharing:* on the hosted https address `navigator.share` works. During development over plain
    http on the LAN, `navigator.share` and `navigator.clipboard` are missing. **Partilhar** uses the Web Share API when present, else copies with a hidden-textarea
    `execCommand('copy')`, and the link is always shown as selectable text under the code. If the page
@@ -147,12 +152,34 @@ commit.
    - the last action is briefly highlighted, with a line under the header such as
      "Bruno marcou 17 no Quadrado da Ana" (from `lastAction`, naming `enteredBy` when it differs;
      a 0 reads "riscou o Quadrado"; an extra Yams reads "Yams extra da Ana (riscou o Chance)").
-   Bottom bar: **Anular** and **Yams extra**.
+   Bottom bar: **Anular** and **Yams extra**. The header has **Sair do jogo** (online only; offline has
+   **Início**), and the host has **Cancelar jogo** under the bottom bar.
 4. **Resultado** (status `FINISHED`) — standings from `GET /result`: place, name, total; tied players
    share a place. The final grid below it (from the result's `sheets`), read-only. **Anular** stays
    available here, because the backend lets the last action be undone even after the game finished, so a
    typo in the final box can be fixed; undoing returns everyone to **Jogo**. Button **Novo jogo** clears
    the stored game.
+
+### Leaving and coming back
+
+**Sair do jogo** (Sala de espera and Jogo, online only) closes the live connection and shows Início. No
+confirmation is asked, because nothing is lost: the server is not told, so the player stays in the game
+and anyone can still enter their score on their turn. The stored session is kept and marked `left`
+(with the join code), so Início shows **Voltar ao jogo <código>**, which reconnects and shows the game as
+it is now. Reloading after leaving shows Início with that button (it does not jump back into the game);
+reloading while in the game returns to the game. Creating or joining another game replaces the stored
+session, and **Novo jogo** on the result forgets it. If the game no longer exists, going back shows
+"Esse jogo já não existe.". A `?codigo=` link works as before: it pre-fills Início's join form.
+
+### Cancelar jogo
+
+Only the host sees **Cancelar jogo** (Sala de espera and Jogo, not on the result). It asks "Cancelar o
+jogo para todos?" (**Cancelar jogo** / **Manter o jogo**), then sends `POST /cancel`. The backend
+publishes the `CANCELLED` snapshot to every phone. A phone that gets a `CANCELLED` view, from its own
+request, from the live socket, or from **Voltar ao jogo** after leaving, forgets the session and shows
+Início with a notice: "O anfitrião cancelou o jogo." (the host's own phone reads "Jogo cancelado.").
+A command refused with `GAME_CANCELLED` ("O jogo foi cancelado.") makes the phone fetch the game, so one
+whose socket is down still learns of the cancel. The offline game has no host and no cancel.
 
 ### Entering points
 
@@ -197,7 +224,8 @@ jogada>?" Sends `POST /undo {playerId: lastAction.playerId}`. Only one level: af
 
 ### Session and reload
 
-After create/join, store `{gameId, playerId, playerToken}` in `localStorage` (key `yams.session`). On
+After create/join, store `{gameId, playerId, playerToken}` in `localStorage` (key `yams.session`); when
+the player leaves the screen, `joinCode` and `left: true` are added (ignored without a code). On
 load: if a session exists, `GET /games/{id}` and open the live socket; on `UNKNOWN_GAME`,
 `UNKNOWN_PLAYER` or `UNAUTHORIZED`, clear it and show Início with "Esse jogo já não existe." A share
 link for a different code than the stored game shows Início with the join form (the stored game is

@@ -42,6 +42,8 @@ the English UI uses plain English names for the same boxes ("Three of a kind", "
 | `ExtraYams`      | Yams extra            | Second Yams: +50, another box set to 0   |
 | cross-out        | Riscar                | Entering 0 in any box                    |
 | `Undo`           | Anular                | Revert the most recent action            |
+| `Cancelled`      | Jogo cancelado        | Game state: the host ended it for everyone |
+| leave            | Sair do jogo          | Frontend only: close the screen, stay in the game |
 | `JoinCode`       | Código                | Short code used to join a game           |
 
 Exact scoring per category is defined in
@@ -259,7 +261,7 @@ Never hand-format; run the formatter. Formatting-only changes go in their own co
 
 - `core` returns `Either[DomainError, A]` (or `ValidatedNec` when collecting several errors).
   `DomainError` is a sealed `enum` with one case per business-rule violation
-  (e.g. `CategoryAlreadyFilled`, `StaleTurn`, `InvalidPoints`).
+  (e.g. `CategoryAlreadyFilled`, `StaleTurn`, `InvalidPoints`, `GameCancelled`).
 - `server` maps each `DomainError` case to an HTTP status and a stable machine code
   (`"CATEGORY_ALREADY_FILLED"`) that the frontend (Portuguese and English) translates. Never send exception
   messages or stack traces to clients.

@@ -50,7 +50,8 @@ Players enter **the score for a box**, not the dice. The backend checks the numb
 
 ## Game flow and API
 
-Lifecycle: `Lobby` → `InProgress` → `Finished`.
+Lifecycle: `Lobby` → `InProgress` → `Finished`. The host can end a game early, from `Lobby` or
+`InProgress`, by cancelling it: `Cancelled` is a final state.
 
 - Creating a game returns a short **join code** (6 chars, e.g. `K7P2QX`). Others join with code +
   name while in `Lobby`. 1–20 players. Names unique within a game.
@@ -62,6 +63,12 @@ Lifecycle: `Lobby` → `InProgress` → `Finished`.
   (fixes typos without reopening older turns). The turn goes back to that player. The request
   sends the `playerId` of the action the sender sees as the most recent; if a later action was
   entered meanwhile, the undo is rejected with `STALE_TURN` instead of reverting it.
+- **Cancel**: only the host can cancel, from `Lobby` or `InProgress`. The checks, in order: the game is
+  not `Finished` (`GAME_FINISHED`) nor already `Cancelled` (`GAME_CANCELLED`), the sender is in the game
+  (`UNKNOWN_PLAYER`), the sender is the host (`NOT_HOST`). A cancelled game keeps its id, code, host and
+  players (so the snapshot can still be shown) and accepts no other command: join, start, score,
+  extra Yams, undo and result all fail with `GAME_CANCELLED`. Reading it (`GET`, live) still works, so
+  every phone learns of the cancel; the game is then evicted like any other when idle for 24 h.
 - Disconnects don't matter: reopening the game with the token resumes. Idle games are removed
   from memory after 24 h; everything is lost on server restart (accepted).
 - **Print the result**: `GET …/result` returns the final sheets, totals and ranking once the game
@@ -75,6 +82,7 @@ Endpoints (`/api/v1`):
 | POST   | `/games`                     | anyone         | create game + host player          |
 | POST   | `/games/join`                | anyone         | join by code (Lobby only)          |
 | POST   | `/games/{id}/start`          | host           | Lobby → InProgress                 |
+| POST   | `/games/{id}/cancel`         | host           | Lobby / InProgress → Cancelled     |
 | GET    | `/games/{id}`                | any player     | full snapshot                      |
 | POST   | `/games/{id}/scores`         | any player     | `{category, points}` → current player's sheet |
 | POST   | `/games/{id}/extra-yams`     | any player     | `{crossOut: category}` → current player's sheet |
@@ -89,7 +97,7 @@ with `STALE_TURN` instead of landing on the next player's sheet. `undo` likewise
 
 Errors: `{ "code": "CATEGORY_ALREADY_FILLED", "details": {...} }` with codes such as
 `INVALID_POINTS`, `STALE_TURN`, `CATEGORY_ALREADY_FILLED`, `EXTRA_YAMS_NOT_ALLOWED`,
-`GAME_NOT_STARTED`, `GAME_FINISHED`, `GAME_FULL`, `NAME_TAKEN`, `NOTHING_TO_UNDO`,
+`GAME_NOT_STARTED`, `GAME_FINISHED`, `GAME_CANCELLED`, `GAME_FULL`, `NAME_TAKEN`, `NOTHING_TO_UNDO`,
 `UNKNOWN_GAME`, `UNAUTHORIZED`. Every response from the edge uses the same body: an unmatched
 path is `404 NOT_FOUND`, a request body over 16 KiB is `413 PAYLOAD_TOO_LARGE` (with
 `details.maxBytes`), and any unexpected failure is logged once and becomes
@@ -104,8 +112,8 @@ path is `404 NOT_FOUND`, a request body over 16 KiB is `413 PAYLOAD_TOO_LARGE` (
 - `ScoreSheet.scala` — filled boxes `Map[Category, Points]`, `extraYams: Boolean`; `fill`,
   `applyExtraYams`, derived `upperTotal`, `bonus`, `lowerTotal`, `total`, `isComplete`.
 - `Ids.scala` — `GameId`, `PlayerId`, `JoinCode`, `PlayerName` as opaque types.
-- `Game.scala` — `enum Game { Lobby, InProgress, Finished }`; pure transitions `join`, `start`,
-  `score`, `extraYams`, `undo`; `currentPlayer`; `ranking`.
+- `Game.scala` — `enum Game { Lobby, InProgress, Finished, Cancelled }`; pure transitions `join`, `start`,
+  `cancel`, `score`, `extraYams`, `undo`; `currentPlayer`; `ranking`.
 - `DomainError.scala` — sealed enum, one case per rule violation.
 
 `modules/server/src/main/scala/yams/server/`

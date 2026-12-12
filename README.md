@@ -41,6 +41,7 @@ has the full setup, configuration, a walkthrough of a two-player game with `curl
   a box out with 0.
 - Upper-section bonus, extra Yams (+50, another box set to 0), totals and ranking computed for you.
 - Undo the most recent action, guarded so a stale screen cannot undo someone else's move.
+- The host can cancel a game for everyone; any player can leave the screen and come back later.
 - Live updates over WebSocket: every player receives the full game snapshot after each change.
 - Printable final result (`Accept: text/plain`).
 - Phone web app in Portuguese and English, with a language switch.
@@ -128,6 +129,7 @@ All paths are under `/api/v1`. JSON fields are `camelCase`. Categories are `UPPE
 | POST   | `/games`                     | `{playerName}`                        | `201` ids + `playerToken`        |
 | POST   | `/games/join`                | `{joinCode, playerName}`              | `200` ids + `playerToken`        |
 | POST   | `/games/{gameId}/start`      | none (host only)                      | game snapshot                    |
+| POST   | `/games/{gameId}/cancel`     | none (host only)                      | game snapshot, status `CANCELLED` |
 | GET    | `/games/{gameId}`            | none                                  | game snapshot                    |
 | POST   | `/games/{gameId}/scores`     | `{playerId, category, points}`        | game snapshot                    |
 | POST   | `/games/{gameId}/extra-yams` | `{playerId, crossOut}`                | game snapshot                    |
@@ -159,7 +161,7 @@ Every error has the body `{"code": "...", "details": {...}}`. Request bodies are
 | 401 | `UNAUTHORIZED`, `UNKNOWN_PLAYER` |
 | 403 | `NOT_HOST` |
 | 404 | `UNKNOWN_GAME`, `NOT_FOUND` |
-| 409 | `STALE_TURN`, `CATEGORY_ALREADY_FILLED`, `NAME_TAKEN`, `GAME_FULL`, `GAME_ALREADY_STARTED`, `GAME_NOT_STARTED`, `GAME_FINISHED`, `GAME_NOT_FINISHED`, `NOTHING_TO_UNDO` |
+| 409 | `STALE_TURN`, `CATEGORY_ALREADY_FILLED`, `NAME_TAKEN`, `GAME_FULL`, `GAME_ALREADY_STARTED`, `GAME_NOT_STARTED`, `GAME_FINISHED`, `GAME_NOT_FINISHED`, `GAME_CANCELLED`, `NOTHING_TO_UNDO` |
 | 413 | `PAYLOAD_TOO_LARGE` |
 | 422 | `INVALID_POINTS` (with `details.category` and `details.value`), `EXTRA_YAMS_NOT_ALLOWED` |
 | 500 | `INTERNAL_ERROR` (logged on the server; no internals in the body) |
