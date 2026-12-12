@@ -13,6 +13,8 @@ export interface OnlineGame {
   create(name: string): Promise<void>
   join(code: string, name: string): Promise<void>
   start(): Promise<void>
+  /** Host only: cancels the game for everyone. */
+  cancel(): Promise<void>
   actions: GameActions
   /** Forgets the stored game for good. */
   leave(): void
@@ -43,6 +45,8 @@ export function useOnlineGame(): OnlineGame {
 
   const applyView = useCallback((view: GameView, settles = false) => {
     viewSeq.current += 1
+    // A cancelled game is over for everyone: forget it here; the reducer sends us Home.
+    if (view.status === 'CANCELLED') clearSession()
     dispatch({ type: 'view', view, settles })
   }, [])
 
@@ -123,7 +127,8 @@ export function useOnlineGame(): OnlineGame {
       } catch (e) {
         const error = failure(e)
         dispatch({ type: 'failed', error })
-        if (error.code === 'STALE_TURN') {
+        // The screen is out of date: either the turn moved on, or the host cancelled the game meanwhile.
+        if (error.code === 'STALE_TURN' || error.code === 'GAME_CANCELLED') {
           const started = viewSeq.current
           try {
             const view = await api.getGame(s.gameId, s.playerToken)
@@ -154,6 +159,7 @@ export function useOnlineGame(): OnlineGame {
   const create = useCallback((name: string) => enter(() => api.createGame(name)), [enter])
   const join = useCallback((code: string, name: string) => enter(() => api.joinGame(code, name)), [enter])
   const start = useCallback(() => run((s) => api.startGame(s.gameId, s.playerToken)), [run])
+  const cancel = useCallback(() => run((s) => api.cancelGame(s.gameId, s.playerToken)), [run])
 
   // Commands name what this phone sees, so the server can refuse a stale screen (STALE_TURN).
   // Without that on screen there is nothing to name: do nothing.
@@ -204,5 +210,5 @@ export function useOnlineGame(): OnlineGame {
   }, [])
   const dismissError = useCallback(() => dispatch({ type: 'dismissError' }), [])
 
-  return { state, create, join, start, actions, leave, exit, resume, dismissError }
+  return { state, create, join, start, cancel, actions, leave, exit, resume, dismissError }
 }

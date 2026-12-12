@@ -14,6 +14,8 @@ export interface OnlineState {
   live: LiveStatus
   /** The stored game no longer exists on the server. */
   gone: boolean
+  /** The game was cancelled: by this phone's own player (the host) or by the host on another phone. */
+  cancelled: 'own' | 'host' | null
 }
 
 export type OnlineEvent =
@@ -41,6 +43,7 @@ export const initialOnlineState = (session: Session | null): OnlineState => ({
   error: null,
   live: 'connecting',
   gone: false,
+  cancelled: null,
 })
 
 function toError(error: ApiError): NonNullable<OnlineState['error']> {
@@ -61,6 +64,11 @@ export function onlineReducer(s: OnlineState, e: OnlineEvent): OnlineState {
     case 'resume':
       return { ...initialOnlineState(e.session) }
     case 'view':
+      // A cancelled game is over for everyone: forget it, and remember why we are back on Home.
+      if (e.view.status === 'CANCELLED') {
+        if (s.session === null) return s
+        return { ...initialOnlineState(null), cancelled: e.view.hostId === s.session.playerId ? 'own' : 'host' }
+      }
       // A view that is no longer finished (undo) makes the stored result stale.
       return {
         ...s,

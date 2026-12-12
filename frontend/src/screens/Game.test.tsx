@@ -61,6 +61,20 @@ describe('Game', () => {
     expect(onLeave).toHaveBeenCalledTimes(1)
   })
 
+  it('lets the host cancel the game for everyone, after confirming', () => {
+    const onCancel = vi.fn()
+    render(ui({ view: inProgressView(), actions: fakeActions(), me: 'p-ana', code: 'K7Q2MX', onCancel }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar jogo' }))
+    expect(onCancel).not.toHaveBeenCalled()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar jogo' }))
+    expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('has no cancel button without a handler', () => {
+    render(ui({ view: inProgressView(), actions: fakeActions(), me: 'p-bruno' }))
+    expect(screen.queryByRole('button', { name: 'Cancelar jogo' })).toBeNull()
+  })
+
   it('has no leave button without a handler (offline uses Início)', () => {
     render(ui({ view: inProgressView(), actions: fakeActions() }))
     expect(screen.queryByRole('button', { name: 'Sair do jogo' })).toBeNull()

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../api/client'
 import { FakeSocket } from '../test/fakeSocket'
 import type { GameView } from '../game/types'
-import { finishedView, inProgressView, lobbyView, resultWithTie } from '../test/fixtures'
+import { cancelledView, finishedView, inProgressView, lobbyView, resultWithTie } from '../test/fixtures'
 import { useOnlineGame } from './useOnlineGame'
 
 vi.mock('../api/client', async (importOriginal) => {
@@ -14,6 +14,7 @@ vi.mock('../api/client', async (importOriginal) => {
     joinGame: vi.fn(),
     getGame: vi.fn(),
     startGame: vi.fn(),
+    cancelGame: vi.fn(),
     scoreBox: vi.fn(),
     extraYams: vi.fn(),
     undo: vi.fn(),
@@ -328,6 +329,58 @@ describe('useOnlineGame', () => {
     act(() => result.current.resume())
     await waitFor(() => expect(result.current.state.gone).toBe(true))
     expect(localStorage.getItem('yams.session')).toBeNull()
+  })
+
+  it('cancel sends the cancel, forgets the session and remembers the cancel as its own', async () => {
+    m.getGame.mockResolvedValue(lobbyView())
+    m.cancelGame.mockResolvedValue(cancelledView())
+    const { result } = renderHook(() => useOnlineGame())
+    await waitFor(() => expect(result.current.state.view).not.toBeNull())
+    const socket = FakeSocket.instances[0]
+    await act(() => result.current.cancel())
+    expect(m.cancelGame).toHaveBeenCalledWith('g-1', 'tok')
+    expect(localStorage.getItem('yams.session')).toBeNull()
+    expect(result.current.state.session).toBeNull()
+    expect(result.current.state.view).toBeNull()
+    expect(result.current.state.cancelled).toBe('own')
+    expect(socket?.closed).toBe(true)
+  })
+
+  it('a CANCELLED view pushed live forgets the session and remembers the host cancelled', async () => {
+    localStorage.setItem('yams.session', JSON.stringify({ ...stored, playerId: 'p-bruno' }))
+    m.getGame.mockResolvedValue(inProgressView())
+    const { result } = renderHook(() => useOnlineGame())
+    await waitFor(() => expect(result.current.state.view).not.toBeNull())
+    const socket = FakeSocket.instances[0]
+    act(() => {
+      socket?.open()
+      socket?.message(JSON.stringify(cancelledView()))
+    })
+    expect(result.current.state.cancelled).toBe('host')
+    expect(result.current.state.session).toBeNull()
+    expect(localStorage.getItem('yams.session')).toBeNull()
+    expect(socket?.closed).toBe(true)
+  })
+
+  it('resuming a game that was cancelled while away forgets it', async () => {
+    localStorage.setItem('yams.session', JSON.stringify({ ...stored, playerId: 'p-bruno', joinCode: 'K7Q2MX', left: true }))
+    m.getGame.mockResolvedValue(cancelledView())
+    const { result } = renderHook(() => useOnlineGame())
+    act(() => result.current.resume())
+    await waitFor(() => expect(result.current.state.cancelled).toBe('host'))
+    expect(localStorage.getItem('yams.session')).toBeNull()
+  })
+
+  it('a command refused with GAME_CANCELLED fetches the game, which is cancelled, and goes Home', async () => {
+    m.getGame.mockResolvedValueOnce(inProgressView())
+    const { result } = renderHook(() => useOnlineGame())
+    await waitFor(() => expect(result.current.state.view).not.toBeNull())
+    m.scoreBox.mockRejectedValue(new api.ApiError('GAME_CANCELLED', 409))
+    m.getGame.mockResolvedValue({ ...cancelledView(), hostId: 'p-bruno' })
+    await act(() => result.current.actions.score('ONES', 3))
+    await waitFor(() => expect(result.current.state.cancelled).toBe('host'))
+    expect(localStorage.getItem('yams.session')).toBeNull()
+    expect(result.current.state.error).toBeNull()
   })
 
   it('closes the socket on unmount', async () => {

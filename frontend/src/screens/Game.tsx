@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import type { LiveStatus } from '../api/live'
+import { CancelGame } from '../components/CancelGame'
 import { ConnectionBanner } from '../components/ConnectionBanner'
 import { ExtraYamsSheet } from '../components/ExtraYamsSheet'
 import { ScoreEntrySheet } from '../components/ScoreEntrySheet'
@@ -24,6 +25,8 @@ interface Props {
   onExit?(): void
   /** Online only: back to Home without leaving the game. */
   onLeave?(): void
+  /** Host only: cancels the game for everyone (the screen asks first). */
+  onCancel?(): void
 }
 
 type Dialog = { kind: 'entry'; category: Category } | { kind: 'extra' } | null
@@ -35,9 +38,11 @@ interface Context {
 
 // Room for the header, last-action line and bottom bar around the grid.
 const layoutStyle = { '--grid-offset': '13rem' } as CSSProperties
+// The host's "Cancelar jogo" row sits below the bottom bar.
+const hostLayoutStyle = { '--grid-offset': '16rem' } as CSSProperties
 
 /** The game in progress: header, grid, bottom bar and the sheets opened from them. */
-export function Game({ view, actions, me, code, live, error, onDismissError, onExit, onLeave }: Props) {
+export function Game({ view, actions, me, code, live, error, onDismissError, onExit, onLeave, onCancel }: Props) {
   const { t } = useT()
   const [opened, setOpened] = useState<{ dialog: Dialog; context: Context }>({
     dialog: null,
@@ -69,7 +74,7 @@ export function Game({ view, actions, me, code, live, error, onDismissError, onE
   }
 
   return (
-    <main className="game" style={layoutStyle}>
+    <main className="game" style={onCancel ? hostLayoutStyle : layoutStyle}>
       {live === 'down' && <ConnectionBanner />}
       <header className="game-head">
         {onExit && (
@@ -99,6 +104,9 @@ export function Game({ view, actions, me, code, live, error, onDismissError, onE
           {t('game.extraYams')}
         </button>
       </div>
+      {onCancel && (
+        <CancelGame className="game-cancel" disabled={actions.pending} onCancel={onCancel} />
+      )}
       {dialog?.kind === 'entry' && current && (
         <ScoreEntrySheet
           playerName={current.name}

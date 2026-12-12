@@ -69,6 +69,9 @@ export const getGame = (gameId: string, token: string) => request<GameView>('GET
 export const startGame = (gameId: string, token: string) =>
   request<GameView>('POST', `${game(gameId)}/start`, token)
 
+export const cancelGame = (gameId: string, token: string) =>
+  request<GameView>('POST', `${game(gameId)}/cancel`, token)
+
 export const scoreBox = (gameId: string, token: string, playerId: string, category: Category, points: number) =>
   request<GameView>('POST', `${game(gameId)}/scores`, token, { playerId, category, points })
 

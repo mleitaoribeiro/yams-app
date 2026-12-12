@@ -51,7 +51,8 @@ export default function App() {
   const entering = useRef(false)
   // A share link only overrides the stored game that was open when the page loaded.
   const [loadedGameId] = useState(() => game.state.session?.gameId)
-  const [goneDismissed, setGoneDismissed] = useState(false)
+  // Whether Home's notice (game gone, game cancelled) was closed; a new create/join shows notices again.
+  const [noticeDismissed, setNoticeDismissed] = useState(false)
   const joinedGameId = state.session?.gameId
   const joinedCode = state.view?.joinCode
   // Adjusting state while rendering is the supported way to derive it from other state.
@@ -74,7 +75,7 @@ export default function App() {
   const enter = async (call: () => Promise<void>) => {
     if (entering.current) return
     entering.current = true
-    setGoneDismissed(false)
+    setNoticeDismissed(false)
     try {
       await call()
     } finally {
@@ -159,7 +160,12 @@ export default function App() {
       : false
 
   if (session === null || view === null || otherGameLink || hasLeft) {
-    const message = state.gone && !goneDismissed ? t('home.gameGone') : (errorText ?? undefined)
+    const notice = state.gone
+      ? t('home.gameGone')
+      : state.cancelled === null
+        ? null
+        : t(state.cancelled === 'own' ? 'home.cancelledByYou' : 'home.cancelledByHost')
+    const message = notice !== null && !noticeDismissed ? notice : (errorText ?? undefined)
     return (
       <>
         {confirmNewOffline && (
@@ -185,7 +191,7 @@ export default function App() {
           onNewOffline={() => setConfirmNewOffline(true)}
           message={message}
           onDismissMessage={() => {
-            setGoneDismissed(true)
+            setNoticeDismissed(true)
             game.dismissError()
           }}
           onCreate={(name) => void enter(() => game.create(name))}
@@ -196,6 +202,8 @@ export default function App() {
   }
 
   const me = session.playerId
+  // A finished game cannot be cancelled; its view can still show while the result loads.
+  const canCancel = view.hostId === me && view.status !== 'FINISHED'
   if (view.status === 'LOBBY') {
     return (
       <>
@@ -206,6 +214,7 @@ export default function App() {
           pending={state.pending}
           onStart={() => void game.start()}
           onLeave={game.exit}
+          onCancel={canCancel ? () => void game.cancel() : undefined}
           origin={window.location.origin}
           hostname={window.location.hostname}
         />
@@ -229,6 +238,7 @@ export default function App() {
       code={view.joinCode}
       live={state.live}
       onLeave={game.exit}
+      onCancel={canCancel ? () => void game.cancel() : undefined}
       error={errorText}
       onDismissError={game.dismissError}
     />

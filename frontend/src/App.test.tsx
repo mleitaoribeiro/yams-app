@@ -1,11 +1,11 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import * as api from './api/client'
 import App from './App'
 import { I18nProvider } from './i18n/I18n'
 import { FakeSocket } from './test/fakeSocket'
-import { finishedView, inProgressView, lobbyView, resultWithTie } from './test/fixtures'
+import { cancelledView, finishedView, inProgressView, lobbyView, resultWithTie } from './test/fixtures'
 
 vi.mock('./api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/client')>()
@@ -15,6 +15,7 @@ vi.mock('./api/client', async (importOriginal) => {
     joinGame: vi.fn(),
     getGame: vi.fn(),
     startGame: vi.fn(),
+    cancelGame: vi.fn(),
     scoreBox: vi.fn(),
     extraYams: vi.fn(),
     undo: vi.fn(),
@@ -332,4 +333,74 @@ test('Novo jogo on the result forgets the session even after a leave and return'
   await userEvent.click(await screen.findByRole('button', { name: 'Novo jogo' }))
   expect(localStorage.getItem('yams.session')).toBeNull()
   expect(screen.queryByRole('button', { name: /Voltar ao jogo/ })).toBeNull()
+})
+
+const asBruno = { ...stored, playerId: 'p-bruno' }
+
+test('the host cancels from the lobby: confirm, then Home with "Jogo cancelado." and no session', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(stored))
+  m.getGame.mockResolvedValue(lobbyView())
+  m.cancelGame.mockResolvedValue(cancelledView())
+  renderApp()
+  await userEvent.click(await screen.findByRole('button', { name: 'Cancelar jogo' }))
+  expect(m.cancelGame).not.toHaveBeenCalled()
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar jogo' }))
+  expect(await screen.findByText('Jogo cancelado.')).toBeInTheDocument()
+  expect(m.cancelGame).toHaveBeenCalledWith('g-1', 'tok')
+  expect(screen.getByLabelText('O teu nome')).toBeInTheDocument()
+  expect(localStorage.getItem('yams.session')).toBeNull()
+})
+
+test('the host can cancel a game in progress', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(stored))
+  m.getGame.mockResolvedValue(inProgressView())
+  m.cancelGame.mockResolvedValue(cancelledView())
+  renderApp()
+  await screen.findByRole('table')
+  await userEvent.click(screen.getByRole('button', { name: 'Cancelar jogo' }))
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar jogo' }))
+  expect(await screen.findByText('Jogo cancelado.')).toBeInTheDocument()
+})
+
+test('guests never see the cancel button', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(asBruno))
+  m.getGame.mockResolvedValue(lobbyView())
+  renderApp()
+  await screen.findByText('K7Q2MX')
+  expect(screen.queryByRole('button', { name: 'Cancelar jogo' })).toBeNull()
+  act(() => FakeSocket.instances[0]?.message(JSON.stringify(inProgressView())))
+  await screen.findByRole('table')
+  expect(screen.queryByRole('button', { name: 'Cancelar jogo' })).toBeNull()
+})
+
+test('a guest is sent Home with the host-cancelled message when the cancel is pushed', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(asBruno))
+  m.getGame.mockResolvedValue(inProgressView())
+  renderApp()
+  await screen.findByRole('table')
+  act(() => FakeSocket.instances[0]?.message(JSON.stringify(cancelledView())))
+  expect(await screen.findByText('O anfitrião cancelou o jogo.')).toBeInTheDocument()
+  expect(screen.getByLabelText('O teu nome')).toBeInTheDocument()
+  expect(localStorage.getItem('yams.session')).toBeNull()
+})
+
+test('a player who left and goes back to a cancelled game gets the message and Home', async () => {
+  localStorage.setItem('yams.session', JSON.stringify({ ...asBruno, joinCode: 'K7Q2MX', left: true }))
+  m.getGame.mockResolvedValue(cancelledView())
+  renderApp()
+  await userEvent.click(screen.getByRole('button', { name: 'Voltar ao jogo K7Q2MX' }))
+  expect(await screen.findByText('O anfitrião cancelou o jogo.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Voltar ao jogo/ })).toBeNull()
+  expect(localStorage.getItem('yams.session')).toBeNull()
+})
+
+test('dismissing the cancelled message closes it, and joining another game starts clean', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(asBruno))
+  m.getGame.mockResolvedValue(inProgressView())
+  renderApp()
+  await screen.findByRole('table')
+  act(() => FakeSocket.instances[0]?.message(JSON.stringify(cancelledView())))
+  await screen.findByText('O anfitrião cancelou o jogo.')
+  await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+  expect(screen.queryByText('O anfitrião cancelou o jogo.')).toBeNull()
 })

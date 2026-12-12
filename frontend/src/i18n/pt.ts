@@ -40,6 +40,8 @@ export const pt = {
   'home.nameHint': 'O nome tem de ter entre 1 e 20 caracteres.',
   'home.gameGone': 'Esse jogo já não existe.',
   'home.resume': 'Voltar ao jogo {code}',
+  'home.cancelledByHost': 'O anfitrião cancelou o jogo.',
+  'home.cancelledByYou': 'Jogo cancelado.',
 
   'lobby.code': 'Código',
   'lobby.share': 'Partilhar',
@@ -56,6 +58,9 @@ export const pt = {
 
   'game.exit': 'Início',
   'game.leave': 'Sair do jogo',
+  'game.cancel': 'Cancelar jogo',
+  'cancel.confirm': 'Cancelar o jogo para todos?',
+  'cancel.no': 'Manter o jogo',
   'game.yourTurn': 'A tua vez',
   'game.turnOf': 'Vez de {name}',
   'game.you': '(tu)',
@@ -124,6 +129,7 @@ export const pt = {
   'error.GAME_NOT_STARTED': 'O jogo ainda não começou.',
   'error.GAME_FINISHED': 'O jogo já terminou.',
   'error.GAME_NOT_FINISHED': 'O jogo ainda não terminou.',
+  'error.GAME_CANCELLED': 'O jogo foi cancelado.',
   'error.NOTHING_TO_UNDO': 'Não há nada para anular.',
   'error.PAYLOAD_TOO_LARGE': 'O pedido é demasiado grande.',
   'error.INVALID_POINTS': 'Valor inválido para {category}.',

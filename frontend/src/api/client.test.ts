@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, createGame, scoreBox } from './client'
+import { ApiError, cancelGame, createGame, scoreBox } from './client'
 
 const fetchMock = vi.fn()
 
@@ -24,6 +24,16 @@ describe('REST client', () => {
     expect(init.headers['X-Player-Token']).toBe('tok')
     expect(init.body).toBe('{"playerId":"p-ana","category":"FULL_HOUSE","points":25}')
     expect(result).toEqual({ id: 'g-1' })
+  })
+
+  it('cancelGame posts to the cancel route with the player token', async () => {
+    fetchMock.mockResolvedValue(json(200, { id: 'g-1', status: 'CANCELLED' }))
+    const result = await cancelGame('g-1', 'tok')
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/v1/games/g-1/cancel')
+    expect(init.method).toBe('POST')
+    expect(init.headers['X-Player-Token']).toBe('tok')
+    expect(result).toEqual({ id: 'g-1', status: 'CANCELLED' })
   })
 
   it('turns an error body into an ApiError', async () => {

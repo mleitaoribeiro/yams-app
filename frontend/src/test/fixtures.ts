@@ -38,6 +38,10 @@ export function inProgressView(overrides: Partial<GameView> = {}): GameView {
   }
 }
 
+export function cancelledView(): GameView {
+  return { ...base, status: 'CANCELLED', players, currentPlayerId: null, sheets: [], lastAction: null }
+}
+
 export function finishedView(): GameView {
   const sheets: SheetView[] = [
     { ...emptySheet(ANA), upperTotal: 70, bonus: 35, lowerTotal: 150, total: 255 },

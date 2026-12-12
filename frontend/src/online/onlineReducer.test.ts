@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../api/client'
-import { finishedView, inProgressView, resultWithTie } from '../test/fixtures'
+import { cancelledView, finishedView, inProgressView, resultWithTie } from '../test/fixtures'
 import { initialOnlineState, onlineReducer } from './onlineReducer'
 
 const session = { gameId: 'g-1', playerId: 'p-ana', playerToken: 'tok' }
@@ -43,6 +43,30 @@ describe('onlineReducer', () => {
     expect(s.session).toBeNull()
     expect(s.view).toBeNull()
     expect(s.gone).toBe(true)
+  })
+
+  it('a cancelled view by someone else forgets the session and remembers the host cancelled', () => {
+    const s0 = onlineReducer(initialOnlineState({ ...session, playerId: 'p-bruno' }), {
+      type: 'view',
+      view: inProgressView(),
+    })
+    const s = onlineReducer(s0, { type: 'view', view: cancelledView() })
+    expect(s).toEqual({ ...initialOnlineState(null), cancelled: 'host' })
+  })
+
+  it('a cancelled view on the host phone is remembered as its own cancel', () => {
+    const s = onlineReducer(initialOnlineState(session), { type: 'view', view: cancelledView(), settles: true })
+    expect(s).toEqual({ ...initialOnlineState(null), cancelled: 'own' })
+  })
+
+  it('a cancelled view without a session is ignored', () => {
+    const s = onlineReducer(initialOnlineState(null), { type: 'view', view: cancelledView() })
+    expect(s).toEqual(initialOnlineState(null))
+  })
+
+  it('joining a new game forgets that the last one was cancelled', () => {
+    const cancelled = onlineReducer(initialOnlineState(session), { type: 'view', view: cancelledView() })
+    expect(onlineReducer(cancelled, { type: 'joined', session }).cancelled).toBeNull()
   })
 
   it('exit keeps the session, marked left, and drops the view and result', () => {

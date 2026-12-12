@@ -42,6 +42,8 @@ export const en: Messages = {
   'home.nameHint': 'The name must be 1 to 20 characters.',
   'home.gameGone': 'That game no longer exists.',
   'home.resume': 'Back to game {code}',
+  'home.cancelledByHost': 'The host cancelled the game.',
+  'home.cancelledByYou': 'Game cancelled.',
 
   'lobby.code': 'Code',
   'lobby.share': 'Share',
@@ -58,6 +60,9 @@ export const en: Messages = {
 
   'game.exit': 'Home',
   'game.leave': 'Leave game',
+  'game.cancel': 'Cancel game',
+  'cancel.confirm': 'Cancel the game for everyone?',
+  'cancel.no': 'Keep the game',
   'game.yourTurn': 'Your turn',
   'game.turnOf': "{name}'s turn",
   'game.you': '(you)',
@@ -126,6 +131,7 @@ export const en: Messages = {
   'error.GAME_NOT_STARTED': 'The game has not started yet.',
   'error.GAME_FINISHED': 'The game is already over.',
   'error.GAME_NOT_FINISHED': 'The game is not over yet.',
+  'error.GAME_CANCELLED': 'The game was cancelled.',
   'error.NOTHING_TO_UNDO': 'There is nothing to undo.',
   'error.PAYLOAD_TOO_LARGE': 'The request is too large.',
   'error.INVALID_POINTS': 'Invalid value for {category}.',

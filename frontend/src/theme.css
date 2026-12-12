@@ -256,6 +256,8 @@ body {
 .game-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .game-title { margin: 0; font-size: 1.25rem; color: var(--gold); }
 .game-exit { padding: 4px 10px; border-radius: 999px; background: var(--paper-2); color: var(--ink); font-size: 0.875rem; }
+.game-cancel { display: block; margin: 10px auto 0; padding: 4px 12px; border-radius: 999px; background: transparent; color: var(--paper-2); border: 1px solid var(--paper-2); font-size: 0.875rem; }
+.game-cancel:disabled { opacity: 0.45; cursor: not-allowed; }
 .game-code { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.2em; }
 .turn-pill { padding: 4px 12px; border-radius: 999px; background: var(--gold); color: var(--ink); font-weight: 700; font-size: 0.875rem; }
 .last-line { min-height: 1.5rem; margin: 4px 0 8px; font-size: 0.875rem; color: var(--paper-2); }

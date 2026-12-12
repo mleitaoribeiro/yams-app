@@ -33,7 +33,7 @@ export const CATEGORIES: readonly Category[] = [
 /** The upper section (ONES to SIXES). */
 export const UPPER: readonly Category[] = CATEGORIES.slice(0, 6)
 
-export type GameStatus = 'LOBBY' | 'IN_PROGRESS' | 'FINISHED'
+export type GameStatus = 'LOBBY' | 'IN_PROGRESS' | 'FINISHED' | 'CANCELLED'
 
 /** One player's column; `boxes` holds only the filled boxes. */
 export interface SheetView {
