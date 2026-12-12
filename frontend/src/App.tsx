@@ -113,6 +113,7 @@ export default function App() {
         actions={offline.actions}
         error={offlineError}
         onDismissError={offline.dismissError}
+        onExit={() => setOfflineScreen(null)}
       />
     )
   }
@@ -208,7 +209,7 @@ export default function App() {
       </>
     )
   }
-  // FINISHED without a result yet: keep the grid until getResult succeeds (it is refetched on reconnect).
+  // FINISHED without a result yet: keep the grid until getResult succeeds (the hook asks again on reconnect and on each new view).
   return (
     <Game
       view={view}

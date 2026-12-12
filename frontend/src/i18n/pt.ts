@@ -53,6 +53,7 @@ export const pt = {
   'lobby.localhost':
     'Abre a app pelo endereço da rede (ex.: 192.168.…) para o link funcionar noutros telemóveis.',
 
+  'game.exit': 'Início',
   'game.code': 'Código',
   'game.yourTurn': 'A tua vez',
   'game.turnOf': 'Vez de {name}',

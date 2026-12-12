@@ -55,6 +55,7 @@ export const en: Messages = {
   'lobby.localhost':
     'Open the app through the network address (e.g. 192.168.…) so the link works on other phones.',
 
+  'game.exit': 'Home',
   'game.code': 'Code',
   'game.yourTurn': 'Your turn',
   'game.turnOf': "{name}'s turn",

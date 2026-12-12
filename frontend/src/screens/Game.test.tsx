@@ -69,6 +69,22 @@ describe('Game', () => {
     expect(screen.getByText('Vez de Ana')).toBeTruthy()
   })
 
+  it('shows no turn pill when nobody is up (finished grid waiting for its result)', () => {
+    const { currentPlayerId: _unused, ...rest } = inProgressView()
+    render(ui({ view: { ...rest, status: 'FINISHED' }, actions: fakeActions(), me: 'p-ana' }))
+    expect(screen.queryByText(/^Vez de/)).toBeNull()
+    expect(screen.queryByText('A tua vez')).toBeNull()
+  })
+
+  it('shows Início only when onExit is given, and calls it', () => {
+    const onExit = vi.fn()
+    const { rerender } = render(ui({ view: inProgressView(), actions: fakeActions() }))
+    expect(screen.queryByRole('button', { name: 'Início' })).toBeNull()
+    rerender(ui({ view: inProgressView(), actions: fakeActions(), onExit }))
+    fireEvent.click(screen.getByRole('button', { name: 'Início' }))
+    expect(onExit).toHaveBeenCalledTimes(1)
+  })
+
   it('scores a box through the entry sheet and closes it', async () => {
     const actions = fakeActions()
     render(ui({ view: inProgressView(), actions, me: 'p-ana' }))

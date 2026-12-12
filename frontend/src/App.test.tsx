@@ -170,6 +170,25 @@ test('offline: play to the end shows the ranking, Novo jogo clears the save', as
   expect(screen.getByRole('button', { name: 'Jogar neste telemóvel' })).toBeInTheDocument()
 })
 
+test('offline: Início leaves the game for Home and Continuar resumes it', async () => {
+  renderApp()
+  await startOffline(['Ana', 'Bruno'])
+  await userEvent.click(screen.getAllByRole('button', { name: /^Marcar/ })[0] as HTMLElement)
+  await userEvent.click(screen.getByRole('button', { name: 'Riscar (0)' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Início' }))
+  expect(localStorage.getItem('yams.offline')).not.toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar jogo neste telemóvel' }))
+  expect(screen.getByText('Vez de Bruno')).toBeInTheDocument()
+})
+
+test('online: the Game screen has no Início button', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(stored))
+  m.getGame.mockResolvedValue(inProgressView())
+  renderApp()
+  await screen.findByRole('table')
+  expect(screen.queryByRole('button', { name: 'Início' })).toBeNull()
+})
+
 test('offline: a reload mid-game resumes it', async () => {
   const first = renderApp()
   await startOffline(['Ana', 'Bruno'])
