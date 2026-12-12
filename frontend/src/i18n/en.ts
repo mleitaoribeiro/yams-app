@@ -59,12 +59,10 @@ export const en: Messages = {
   'game.extraYams': 'Extra Yams',
   'game.pending': '—',
 
-  'last.scored': "{by} scored {points} in {player}'s {category}",
-  'last.scoredSelf': '{player} scored {points} in {category}',
-  'last.crossed': "{by} crossed out {player}'s {category}",
-  'last.crossedSelf': '{player} crossed out {category}',
-  'last.extraYams': "{player}'s Extra Yams (crossed out {category})",
-  'last.extraYamsBy': "{by}: {player}'s Extra Yams (crossed out {category})",
+  'last.scored': '{player} · {category}: {points}',
+  'last.crossed': '{player} · {category}: crossed out',
+  'last.extraYams': 'Extra Yams for {player} (crossed out {category})',
+  'last.by': ' — by {by}',
 
   'entry.title': '{name} · {category}',
   'entry.hint': 'Values: {allowed}',

@@ -57,12 +57,10 @@ export const pt = {
   'game.extraYams': 'Yams extra',
   'game.pending': '—',
 
-  'last.scored': '{by} marcou {points} no {category} da {player}',
-  'last.scoredSelf': '{player} marcou {points} no {category}',
-  'last.crossed': '{by} riscou o {category} da {player}',
-  'last.crossedSelf': '{player} riscou o {category}',
-  'last.extraYams': 'Yams extra da {player} (riscou o {category})',
-  'last.extraYamsBy': '{by}: Yams extra da {player} (riscou o {category})',
+  'last.scored': '{player} · {category}: {points}',
+  'last.crossed': '{player} · {category}: riscado',
+  'last.extraYams': 'Yams extra de {player} (riscou {category})',
+  'last.by': ' — por {by}',
 
   'entry.title': '{name} · {category}',
   'entry.hint': 'Valores: {allowed}',

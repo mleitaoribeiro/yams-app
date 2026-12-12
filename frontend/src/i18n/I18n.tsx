@@ -1,6 +1,6 @@
 // The plan fixes `initialLang` and `useT` in this file beside the provider, so the fast-refresh rule is off.
 /* oxlint-disable react/only-export-components */
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { allowedPoints } from '../game/rules'
 import { UPPER, type Category } from '../game/types'
 import { en } from './en'
@@ -44,10 +44,12 @@ function readStored(): string | null {
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(() => {
-    const initial = initialLang(readStored(), navigator.language)
-    document.documentElement.lang = initial
-    return initial
+    return initialLang(readStored(), navigator.language)
   })
+
+  useEffect(() => {
+    document.documentElement.lang = lang
+  }, [lang])
 
   const value = useMemo<I18n>(() => {
     const dictionary = DICTIONARIES[lang]
@@ -67,7 +69,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       } catch {
         // Storage can be unavailable (private mode); the choice then lasts until reload.
       }
-      document.documentElement.lang = next
       setLangState(next)
     }
     return { t, lang, setLang, categoryName, hint }

@@ -50,6 +50,9 @@ function Probe() {
       <p data-testid="name">{categoryName('SMALL_STRAIGHT')}</p>
       <p data-testid="hint4k">{hint('FOUR_OF_A_KIND')}</p>
       <p data-testid="hintFours">{hint('FOURS')}</p>
+      <p data-testid="hintFull">{hint('FULL_HOUSE')}</p>
+      <p data-testid="by">{t('last.by', { by: 'Rui' })}</p>
+      <p data-testid="scored">{t('last.scored', { player: 'Ana', category: categoryName('FOURS'), points: 17 })}</p>
       <p data-testid="turn">{t('game.turnOf', { name: 'Ana' })}</p>
       <button onClick={() => setLang('pt')}>pt</button>
     </div>
@@ -69,12 +72,28 @@ describe('I18nProvider', () => {
     expect(screen.getByTestId('name')).toHaveTextContent('Small straight')
     expect(screen.getByTestId('hint4k')).toHaveTextContent('0 or 5 to 30')
     expect(screen.getByTestId('hintFours')).toHaveTextContent('0, 4, 8 … 20')
+    expect(screen.getByTestId('hintFull')).toHaveTextContent('0 or 25')
+    expect(screen.getByTestId('by')).toHaveTextContent('— by Rui')
+    expect(screen.getByTestId('scored')).toHaveTextContent('Ana · 4: 17')
     expect(screen.getByTestId('turn')).toHaveTextContent("Ana's turn")
     act(() => screen.getByText('pt').click())
     expect(screen.getByTestId('name')).toHaveTextContent('Pequena sequência')
     expect(screen.getByTestId('hint4k')).toHaveTextContent('0 ou 5 a 30')
+    expect(screen.getByTestId('hintFull')).toHaveTextContent('0 ou 25')
+    expect(screen.getByTestId('by')).toHaveTextContent('— por Rui')
     expect(screen.getByTestId('turn')).toHaveTextContent('Vez de Ana')
     expect(document.documentElement.lang).toBe('pt')
     expect(localStorage.getItem('yams.lang')).toBe('pt')
+  })
+
+  it('defaults from the phone language when nothing is stored', () => {
+    // jsdom reports navigator.language as en-US.
+    render(
+      <I18nProvider>
+        <Probe />
+      </I18nProvider>,
+    )
+    expect(screen.getByTestId('name')).toHaveTextContent('Small straight')
+    expect(document.documentElement.lang).toBe('en')
   })
 })
