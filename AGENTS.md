@@ -10,9 +10,9 @@ dice at the table; the app records scores, enforces the rules, and computes tota
 
 - Every player uses **their own phone** and joins a **shared game**. Everyone sees every score
   update live.
-- This repository is the **backend**: a Scala HTTP + WebSocket service. Code, API, identifiers,
-  logs and docs are in **English**. The frontend (built later, separately) is in **Portuguese**;
-  the backend never returns user-facing Portuguese text, only stable codes the frontend translates.
+- This repository holds the Scala HTTP + WebSocket backend and, in `frontend/`, the web frontend.
+  Code, API, identifiers, logs and docs are in **English**. The frontend is in **Portuguese and
+  English**; the backend never returns user-facing text, only stable codes the frontend translates.
 - Business rules are the heart of the project. They live in a pure module with no framework
   dependencies and are the most heavily tested code in the repo.
 
@@ -21,7 +21,8 @@ scoring; this file only fixes the vocabulary.
 
 ## 2. Domain vocabulary
 
-Use these names in code. The Portuguese column is what the frontend shows.
+Use these names in code. The Portuguese column is what the frontend shows;
+the English UI uses plain English names for the same boxes ("Three of a kind", "Small straight").
 
 | Code name        | Score-sheet name (PT) | Meaning                                  |
 |------------------|-----------------------|------------------------------------------|
@@ -31,11 +32,11 @@ Use these names in code. The Portuguese column is what the frontend shows.
 | `Category`       | Casa                  | One box on the sheet                     |
 | `Ones` … `Sixes` | 1 … 6                 | Upper section                            |
 | `UpperBonus`     | Bónus                 | Derived, never entered directly          |
-| `ThreeOfAKind`   | Triângulo             | Three dice of the same value             |
-| `FourOfAKind`    | Quadrado              | Four dice of the same value              |
+| `ThreeOfAKind`   | Triângulo             | Three equal dice; scores all five dice   |
+| `FourOfAKind`    | Quadrado              | Four equal dice; scores all five dice    |
 | `FullHouse`      | Full House            | Three of a kind + a pair                 |
-| `SmallStraight`  | Small straight        | Four consecutive values                  |
-| `LargeStraight`  | Large straight        | Five consecutive values                  |
+| `SmallStraight`  | Pequena sequência     | Four consecutive values                  |
+| `LargeStraight`  | Grande sequência      | Five consecutive values                  |
 | `Yams`           | Yams                  | All five dice the same                   |
 | `Chance`         | Chance                | Any dice                                 |
 | `ExtraYams`      | Yams extra            | Second Yams: +50, another box set to 0   |
@@ -68,6 +69,7 @@ Exact scoring per category is defined in
 | Hot restart    | sbt-revolver                                | 0.10.0    |
 | Packaging      | sbt-native-packager (`server/stage`)        | 1.11.1    |
 | Container      | Docker (Zulu JDK 21 build, Zulu JRE 21 run) | —         |
+| Frontend       | Node, Vite, React, TypeScript, Vitest, oxlint (in `frontend/`) | Node 26.14.0 |
 
 Rules:
 - Pin every version in `project/Dependencies.scala`. No version ranges, no `latest`.
@@ -91,11 +93,13 @@ modules/
     src/main/scala/yams/server/...
     src/main/resources/     # logback.xml, application defaults
     src/test/scala/yams/server/...
+frontend/                   # phone web app: Vite, React, TypeScript (pt + en); `npm` commands run here
 docs/
   getting-started.md        # local setup and a curl walkthrough
   superpowers/specs/        # design documents
-Dockerfile                  # two-stage image: sbt server/stage, then a JRE runtime
+Dockerfile                  # three-stage image: Node builds frontend/, sbt server/stage, then a JRE runtime
 compose.yaml                # local run: docker compose up --build
+render.yaml                 # Render blueprint: one free Docker web service built from the Dockerfile
 ```
 
 Dependency direction is one-way: `server` → `core`. `core` depends on **cats-core only**
@@ -122,9 +126,18 @@ docker compose up --build   # build the image and run it on localhost:8080
 sbt scalafmtAll scalafmtSbt # format code and build files
 sbt "scalafixAll"           # apply lint rewrites
 sbt check                   # CI gate: format check + scalafix --check + test (alias in build.sbt)
+
+# Frontend (needs Node 26.14.0, see docs/getting-started.md)
+cd frontend
+npm install                 # install dependencies
+npm run dev                 # dev server on :5173, proxies /api to :8080
+npm test                    # unit and component tests
+npm run lint                # lint
+npm run build               # type-check and build
 ```
 
-Run `sbt check` before every commit. It must pass with zero warnings.
+Run `sbt check` before every commit. It must pass with zero warnings. A change under `frontend/` must
+also pass `npm test`, `npm run lint` and `npm run build`, run in `frontend/`.
 
 ## 6. Compiler settings
 
@@ -150,7 +163,11 @@ rewrite.scala3.removeOptionalBraces = true
 rewrite.scala3.insertEndMarkerMinLines = 30
 rewrite.rules = [Imports, RedundantBraces, RedundantParens, SortModifiers]
 rewrite.imports.sort = scalastyle
-rewrite.imports.groups = [["yams\\..*"], ["cats\\..*", "fs2\\..*", "org\\.http4s\\..*", "io\\.circe\\..*"], [".*"]]
+rewrite.imports.groups = [
+  ["yams\\..*"],
+  ["cats\\..*", "fs2\\..*", "org\\.http4s\\..*", "io\\.circe\\..*"],
+  [".*"]
+]
 docstrings.style = Asterisk
 trailingCommas = multiple
 
@@ -244,7 +261,7 @@ Never hand-format; run the formatter. Formatting-only changes go in their own co
   `DomainError` is a sealed `enum` with one case per business-rule violation
   (e.g. `CategoryAlreadyFilled`, `StaleTurn`, `InvalidPoints`).
 - `server` maps each `DomainError` case to an HTTP status and a stable machine code
-  (`"CATEGORY_ALREADY_FILLED"`) that the Portuguese frontend translates. Never send exception
+  (`"CATEGORY_ALREADY_FILLED"`) that the frontend (Portuguese and English) translates. Never send exception
   messages or stack traces to clients.
 - Unexpected failures (bugs, infra) stay in `IO`'s error channel, are logged once at the edge,
   and become `500` with a generic body.
@@ -291,13 +308,15 @@ Never hand-format; run the formatter. Formatting-only changes go in their own co
 
 - Branch from `main`: `feature/<short-name>`, `fix/<short-name>`.
 - Small commits, imperative subject ≤ 72 chars (`Add scoring for FullHouse`), body explains why.
-- Each commit compiles and passes `sbt check`.
+- Each commit compiles and passes `sbt check` (and, under `frontend/`, `npm test`, `npm run lint` and
+  `npm run build`).
 - Never commit secrets, `.env`, IDE folders, `target/`, `.bsp/`, `.metals/`, `.bloop/`.
 
 ## 15. Definition of done
 
 A change is done when:
-1. `sbt check` passes with zero warnings.
+1. `sbt check` passes with zero warnings; for `frontend/` changes, `npm test`, `npm run lint` and
+   `npm run build` pass too.
 2. New/changed business rules have tests, including at least one property where it makes sense.
 3. Public `core` API has Scaladoc; the rules spec and this file still match the code.
 4. New error cases have a stable code and an HTTP mapping.

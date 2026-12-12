@@ -1,0 +1,65 @@
+import type { GameResult, GameView, SheetView } from '../game/types'
+
+const ANA = 'p-ana'
+const BRUNO = 'p-bruno'
+const CARLA = 'p-carla'
+
+const players = [
+  { id: ANA, name: 'Ana' },
+  { id: BRUNO, name: 'Bruno' },
+  { id: CARLA, name: 'Carla' },
+]
+
+const emptySheet = (playerId: string): SheetView => ({
+  playerId,
+  boxes: {},
+  extraYams: null,
+  upperTotal: 0,
+  bonus: 0,
+  lowerTotal: 0,
+  total: 0,
+})
+
+const base = { id: 'g-1', joinCode: 'K7Q2MX', hostId: ANA }
+
+export function lobbyView(): GameView {
+  return { ...base, status: 'LOBBY', players, currentPlayerId: null, sheets: [], lastAction: null }
+}
+
+export function inProgressView(overrides: Partial<GameView> = {}): GameView {
+  return {
+    ...base,
+    status: 'IN_PROGRESS',
+    players,
+    currentPlayerId: ANA,
+    sheets: players.map((p) => emptySheet(p.id)),
+    lastAction: null,
+    ...overrides,
+  }
+}
+
+export function finishedView(): GameView {
+  const sheets: SheetView[] = [
+    { ...emptySheet(ANA), upperTotal: 70, bonus: 35, lowerTotal: 150, total: 255 },
+    { ...emptySheet(BRUNO), upperTotal: 50, lowerTotal: 120, total: 170 },
+    { ...emptySheet(CARLA), upperTotal: 40, lowerTotal: 100, total: 140 },
+  ]
+  return { ...base, status: 'FINISHED', players, currentPlayerId: null, sheets, lastAction: null }
+}
+
+/** Bruno wins; Ana and Carla tie for second. Totals are the sum of their parts. */
+export function resultWithTie(): GameResult {
+  const sheets: SheetView[] = [
+    { ...emptySheet(ANA), upperTotal: 70, bonus: 35, lowerTotal: 125, total: 230 },
+    { ...emptySheet(BRUNO), upperTotal: 80, bonus: 35, lowerTotal: 126, total: 241 },
+    { ...emptySheet(CARLA), upperTotal: 55, lowerTotal: 175, total: 230 },
+  ]
+  return {
+    standings: [
+      { place: 1, playerId: BRUNO, name: 'Bruno', total: 241 },
+      { place: 2, playerId: ANA, name: 'Ana', total: 230 },
+      { place: 2, playerId: CARLA, name: 'Carla', total: 230 },
+    ],
+    sheets,
+  }
+}

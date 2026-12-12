@@ -17,3 +17,7 @@ metals.sbt
 
 # local docker compose overrides
 .env
+
+# frontend
+frontend/node_modules/
+frontend/dist/

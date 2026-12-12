@@ -22,7 +22,7 @@ class AppConfigSuite extends CatsEffectSuite:
 
   test("every variable has a default"):
     read(Map.empty).map(config =>
-      assertEquals(config, Right(AppConfig(host"0.0.0.0", port"8080", 24.hours, 1.hour)))
+      assertEquals(config, Right(AppConfig(host"0.0.0.0", port"8080", 24.hours, 1.hour, None)))
     )
 
   test("variables override the defaults"):
@@ -31,13 +31,21 @@ class AppConfigSuite extends CatsEffectSuite:
       "YAMS_HTTP_PORT"         -> "9000",
       "YAMS_GAME_IDLE_TIMEOUT" -> "90s",
       "YAMS_EVICTION_INTERVAL" -> "30m",
+      "YAMS_STATIC_DIR"        -> "/opt/yams/static",
     )
     read(vars).map(config =>
       // Compared as text: a parsed address and the `host` literal are different Host subtypes.
       assertEquals(
-        config.map(c => (c.host.toString, c.port, c.idleTimeout, c.evictionEvery)),
-        Right(("127.0.0.1", port"9000", 90.seconds, 30.minutes)),
+        config.map(c =>
+          (c.host.toString, c.port, c.idleTimeout, c.evictionEvery, c.staticDir.map(_.toString))
+        ),
+        Right(("127.0.0.1", port"9000", 90.seconds, 30.minutes, Some("/opt/yams/static"))),
       )
+    )
+
+  test("a blank YAMS_STATIC_DIR means unset"):
+    List("", "   ").traverse_(blank =>
+      read(Map("YAMS_STATIC_DIR" -> blank)).map(r => assertEquals(r.map(_.staticDir), Right(None)))
     )
 
   test("zero or negative durations are rejected"):

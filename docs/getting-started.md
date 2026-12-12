@@ -32,7 +32,8 @@ docker compose up --build
 
 The first build downloads sbt, the JDK image and every dependency, so it takes a few minutes. Later
 builds reuse the BuildKit cache and only recompile. When you see `Server started host=0.0.0.0 port=8080`,
-the API is at `http://localhost:8080/api/v1`.
+the whole app is at `http://localhost:8080` and the API at `http://localhost:8080/api/v1`. To play from
+phones on the same Wi-Fi, open `http://<mac-ip>:8080` (find the address with `ipconfig getifaddr en0`).
 
 Useful variants:
 
@@ -61,9 +62,11 @@ For a one-off change: `YAMS_HTTP_PORT=9090 docker compose up --build`.
 
 ### What is in the image
 
-`Dockerfile` has two stages. The build stage uses Zulu JDK 21 and sbt 1.13.1 to run `sbt server/stage`,
-which lays out the app as `bin/yams-server` plus `lib/*.jar`. The runtime stage copies that onto a
-Zulu JRE 21 image and runs it as an unprivileged `yams` user. To build the image without Compose:
+`Dockerfile` has three stages. The web stage uses Node 26.14.0 to run `npm ci` and `npm run build` in
+`frontend/` (tests and lint are left to CI). The build stage uses Zulu JDK 21 and sbt 1.13.1 to run
+`sbt server/stage`, which lays out the app as `bin/yams-server` plus `lib/*.jar`. The runtime stage copies
+both onto a Zulu JRE 21 image, puts the built frontend in `/opt/yams/static` (`YAMS_STATIC_DIR`), and runs
+the server as an unprivileged `yams` user. To build the image without Compose:
 
 ```bash
 docker build -t yams-server:local .
@@ -114,7 +117,8 @@ sbt "~server/reStart"
 ```
 
 Configuration comes from the same environment variables as in Docker, with `YAMS_HTTP_HOST`
-(default `0.0.0.0`) also available:
+(default `0.0.0.0`) also available. `YAMS_STATIC_DIR` (unset by default) points at the built frontend
+(`frontend/dist`); the server then serves it, with `index.html` for any non-`/api` path:
 
 ```bash
 YAMS_HTTP_PORT=9090 sbt server/run
@@ -204,7 +208,67 @@ get a printable table instead of JSON:
 curl -s $API/games/$GAME/result -H "X-Player-Token: $ANA_TOKEN" -H 'Accept: text/plain'
 ```
 
-## 4. Troubleshooting
+## 4. Run the frontend
+
+The phone web app is in `frontend/`. It needs Node.js 26.14.0 and a running backend.
+
+1. Install Node. Download the archive and `SHASUMS256.txt` from <https://nodejs.org/dist/v26.14.0/>,
+   check the archive against the checksum list, unpack it, and point `~/.local/node` at the unpacked
+   folder. Set `ARCH` to `x64` on Intel Macs or `arm64` on Apple silicon:
+
+   ```bash
+   cd ~/Downloads
+   ARCH=x64
+   curl -O https://nodejs.org/dist/v26.14.0/node-v26.14.0-darwin-$ARCH.tar.gz
+   curl -O https://nodejs.org/dist/v26.14.0/SHASUMS256.txt
+   shasum -a 256 -c SHASUMS256.txt --ignore-missing
+   mkdir -p ~/.local
+   tar -xzf node-v26.14.0-darwin-$ARCH.tar.gz -C ~/.local
+   ln -sfn ~/.local/node-v26.14.0-darwin-$ARCH ~/.local/node
+   echo 'export PATH="$HOME/.local/node/bin:$PATH"' >> ~/.zshrc
+   ```
+
+   Open a new terminal (or run `source ~/.zshrc`), then check `node --version` prints `v26.14.0`.
+
+2. Start the backend in one terminal, with either `sbt server/run` or `docker compose up --build`. It
+   listens on port 8080.
+3. Start the frontend in another terminal:
+
+   ```bash
+   cd frontend && npm install && npm run dev
+   ```
+
+   Open `http://localhost:5173`. The dev server forwards `/api` (including the WebSocket) to the backend.
+4. To play from phones, connect them to the same Wi-Fi as your computer and open
+   `http://<mac-ip>:5173`, where `<mac-ip>` is your computer's local address. Find it in System Settings
+   → Wi-Fi → Details, or run `ipconfig getifaddr en0`.
+
+The dev server forwards `/api` to `localhost:8080` (set in `frontend/vite.config.ts`), so keep the
+backend on its default port 8080 while developing.
+
+Other commands, all run inside `frontend/`:
+
+```bash
+npm test         # unit and component tests
+npm run lint     # lint
+npm run build    # type-check and build for production
+```
+
+## 5. Deploy to Render
+
+[Render](https://render.com) can host the whole app for free, with HTTPS (and `wss://` for live updates).
+The blueprint [`render.yaml`](../render.yaml) sets up one free Docker web service. These steps are yours:
+
+1. Push the repository to GitHub.
+2. Create a Render account.
+3. Choose **New → Blueprint** and pick the repository. Render builds the image from the `Dockerfile` and
+   gives you an address ending in `.onrender.com`. Open it on any phone.
+4. Pushes to the default branch redeploy automatically.
+
+The free service sleeps after about 15 minutes without traffic, and the first load after that takes about
+a minute. Games are kept in memory, so they are lost when the service sleeps or restarts.
+
+## 6. Troubleshooting
 
 | Symptom | Fix |
 |---------|-----|

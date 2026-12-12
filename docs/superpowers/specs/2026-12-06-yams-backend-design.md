@@ -28,8 +28,8 @@ Players enter **the score for a box**, not the dice. The backend checks the numb
 | Category (code)  | Valid points                                   |
 |------------------|------------------------------------------------|
 | `Ones`…`Sixes`   | 0, n, 2n, … 5n (n = face)                      |
-| `ThreeOfAKind` (Triângulo) | 0 or 3×face → 3,6,9,12,15,18         |
-| `FourOfAKind` (Quadrado)   | 0 or 4×face → 4,8,12,16,20,24        |
+| `ThreeOfAKind` (Triângulo) | 0 or 5…30 (sum of all five dice)     |
+| `FourOfAKind` (Quadrado)   | 0 or 5…30 (sum of all five dice)     |
 | `FullHouse`      | 0 or 25                                        |
 | `SmallStraight`  | 0 or 30 (4 in a row)                           |
 | `LargeStraight`  | 0 or 40 (5 in a row)                           |
