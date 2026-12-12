@@ -1,4 +1,5 @@
-import { useEffect, useId } from 'react'
+import { useId } from 'react'
+import { useEscape } from './useEscape'
 
 interface Props {
   text: string
@@ -13,13 +14,7 @@ interface Props {
 export function ConfirmDialog({ text, yesLabel, noLabel, disabled = false, onYes, onNo }: Props) {
   const titleId = useId()
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onNo()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onNo])
+  useEscape(onNo)
 
   return (
     <div className="sheet-overlay" data-testid="sheet-overlay" onClick={onNo}>
@@ -34,7 +29,7 @@ export function ConfirmDialog({ text, yesLabel, noLabel, disabled = false, onYes
         <h2 id={titleId} className="sheet-title">
           {text}
         </h2>
-        <div className="sheet-actions" style={{ marginTop: 16 }}>
+        <div className="sheet-actions confirm-actions">
           <button type="button" className="sheet-no" onClick={onNo}>
             {noLabel}
           </button>

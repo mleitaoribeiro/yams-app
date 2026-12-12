@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameActions } from '../game/actions'
 import type { GameView } from '../game/types'
@@ -126,7 +126,7 @@ describe('Game', () => {
         name: 'Anular Ana · Quadrado: 17 — por Bruno?',
       }),
     ).toBeTruthy()
-    fireEvent.click(screen.getAllByRole('button', { name: 'Anular' }).at(-1)!)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Anular' }))
     expect(actions.undo).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
@@ -136,5 +136,78 @@ describe('Game', () => {
     expect(screen.queryByText('Sem ligação — a reconectar…')).toBeNull()
     rerender(ui({ view: inProgressView(), actions: fakeActions(), live: 'down' }))
     expect(screen.getByText('Sem ligação — a reconectar…')).toBeTruthy()
+  })
+
+  it('shows the error toast even without a dismiss handler', () => {
+    render(ui({ view: inProgressView(), actions: fakeActions(), error: STALE }))
+    expect(screen.getByText(STALE)).toBeTruthy()
+  })
+
+  it('closes the entry sheet when the turn moves to another player', () => {
+    const actions = fakeActions()
+    const { rerender } = render(ui({ view: inProgressView(), actions, me: 'p-ana' }))
+    openEntry()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    rerender(ui({ view: inProgressView({ currentPlayerId: 'p-bruno' }), actions, me: 'p-ana' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(actions.score).not.toHaveBeenCalled()
+  })
+
+  it('closes the extra Yams sheet when the turn moves on', () => {
+    const actions = fakeActions()
+    const view = withYams50()
+    const { rerender } = render(ui({ view, actions }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yams extra' }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    rerender(ui({ view: { ...view, currentPlayerId: 'p-bruno' }, actions }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('closes the Anular dialog when the last action changes', () => {
+    const actions = fakeActions()
+    const { rerender } = render(ui({ view: withLast(), actions }))
+    fireEvent.click(screen.getByRole('button', { name: 'Anular' }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    const other = inProgressView({
+      lastAction: {
+        type: 'SCORED',
+        playerId: 'p-bruno',
+        enteredBy: 'p-bruno',
+        category: 'CHANCE',
+        points: 20,
+      },
+    })
+    rerender(ui({ view: other, actions }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('opens modal dialogs that Escape closes', () => {
+    const open = [
+      () => openEntry(),
+      () => fireEvent.click(screen.getByRole('button', { name: 'Yams extra' })),
+      () => fireEvent.click(screen.getByRole('button', { name: 'Anular' })),
+    ]
+    for (const action of open) {
+      const view = { ...withYams50(), lastAction: withLast().lastAction }
+      const { unmount } = render(ui({ view, actions: fakeActions(), me: 'p-ana' }))
+      action()
+      expect(screen.getByRole('dialog').getAttribute('aria-modal')).toBe('true')
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      unmount()
+    }
+  })
+
+  it('disables Anular, Yams extra and Marcar while a command is pending', () => {
+    const view = { ...withYams50(), lastAction: withLast().lastAction }
+    render(ui({ view, actions: fakeActions({ pending: true }) }))
+    expect((screen.getByRole('button', { name: 'Anular' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Yams extra' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('disables Marcar in the entry sheet while pending', () => {
+    render(ui({ view: inProgressView(), actions: fakeActions({ pending: true }), me: 'p-ana' }))
+    openEntry()
+    expect((screen.getByRole('button', { name: 'Marcar 17' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

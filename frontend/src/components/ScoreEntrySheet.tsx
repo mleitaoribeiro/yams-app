@@ -1,7 +1,8 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { isAllowed, parsePoints } from '../game/rules'
 import type { Category } from '../game/types'
 import { useT } from '../i18n/I18n'
+import { useEscape } from './useEscape'
 
 interface Props {
   playerName: string
@@ -20,13 +21,7 @@ export function ScoreEntrySheet({ playerName, category, pending, onSubmit, onClo
   const valid = points !== null && isAllowed(category, points)
   const showInvalid = raw.trim() !== '' && !valid
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  useEscape(onClose)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()

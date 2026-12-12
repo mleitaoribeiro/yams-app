@@ -296,3 +296,4 @@ body {
 }
 .choice-list button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); font-weight: 700; }
 .sheet-no { background: var(--paper-2); color: var(--ink); }
+.confirm-actions { margin-top: 16px; }

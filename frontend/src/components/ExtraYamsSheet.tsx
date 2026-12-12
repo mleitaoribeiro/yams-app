@@ -1,6 +1,7 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import type { Category } from '../game/types'
 import { useT } from '../i18n/I18n'
+import { useEscape } from './useEscape'
 
 interface Props {
   playerName: string
@@ -16,13 +17,7 @@ export function ExtraYamsSheet({ playerName, options, pending, onConfirm, onClos
   const [chosen, setChosen] = useState<Category | null>(null)
   const titleId = useId()
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  useEscape(onClose)
 
   return (
     <div className="sheet-overlay" data-testid="sheet-overlay" onClick={onClose}>
