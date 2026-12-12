@@ -43,6 +43,11 @@ class AppConfigSuite extends CatsEffectSuite:
       )
     )
 
+  test("a blank YAMS_STATIC_DIR means unset"):
+    List("", "   ").traverse_(blank =>
+      read(Map("YAMS_STATIC_DIR" -> blank)).map(r => assertEquals(r.map(_.staticDir), Right(None)))
+    )
+
   test("zero or negative durations are rejected"):
     val bad =
       for

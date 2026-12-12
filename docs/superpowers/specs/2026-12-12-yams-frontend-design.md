@@ -255,7 +255,9 @@ visit, never mid-game.
 - **Backend serves the app.** The server gets a static route for the built frontend: files from a
   directory set by `YAMS_STATIC_DIR` (unset = no static route, as today), `index.html` for any other
   non-`/api` path, `Cache-Control: no-cache` on `index.html` and the service worker, long cache on
-  hashed assets. Tested in memory through `Edge` like the other routes (AGENTS.md §11).
+  hashed assets. A missing file under `/assets/` is a plain 404, not `index.html`: after a deploy an old
+  page asking for a removed chunk would otherwise get HTML and fail with a confusing MIME error. The
+  server refuses to start if `YAMS_STATIC_DIR` is set but is not a directory with `index.html`. Tested in memory through `Edge` like the other routes (AGENTS.md §11).
 - **Dockerfile** gains a Node stage that runs `npm ci && npm run build` in `frontend/`; the runtime
   stage copies `dist/` to `/opt/yams/static` and sets `YAMS_STATIC_DIR`. `compose.yaml` then serves the
   whole app on `localhost:8080`.

@@ -2,6 +2,7 @@ package yams.server.routes
 
 import cats.data.OptionT
 import cats.effect.IO
+import fs2.io.file.Files
 import fs2.io.file.Path
 import org.http4s.*
 import org.http4s.headers.`Cache-Control`
@@ -21,15 +22,30 @@ object StaticRoutes:
   // Files under /assets/ carry a content hash in their name, so a given URL never changes.
   private val forever         = Header.Raw(ci"Cache-Control", "public, max-age=31536000, immutable")
   private val RevalidateNames = Set(IndexName, "sw.js", "manifest.webmanifest")
+  // Icons are not hashed, but they rarely change: a day is long enough to save traffic, short enough to fix.
+  private val daily = Header.Raw(ci"Cache-Control", "public, max-age=86400")
 
   /**
-   * GET routes over `dir`. Never matches `/api/...`, so unknown API paths keep the JSON 404 from [[Edge]]; a
-   * missing file under `/assets/` is a plain 404 rather than the app shell.
+   * Checks at startup that `dir` is a directory holding `index.html`; the message names what is wrong. A typo
+   * in the setting would otherwise start a server that answers 404 to everything.
+   */
+  def validate(dir: Path): IO[Either[String, Path]] =
+    for
+      isDir    <- Files[IO].isDirectory(dir)
+      hasIndex <- Files[IO].isRegularFile(dir / IndexName)
+    yield
+      if !isDir then Left(s"YAMS_STATIC_DIR is not a directory: $dir")
+      else if !hasIndex then Left(s"YAMS_STATIC_DIR has no $IndexName: $dir")
+      else Right(dir)
+
+  /**
+   * GET and HEAD routes over `dir`. Never matches `/api/...`, so unknown API paths keep the JSON 404 from
+   * [[Edge]]; a missing file under `/assets/` is a plain 404 rather than the app shell.
    */
   def apply(dir: Path): HttpRoutes[IO] =
     val root = dir.absolute.normalize
     HttpRoutes[IO]: req =>
-      if req.method != Method.GET then OptionT.none
+      if req.method != Method.GET && req.method != Method.HEAD then OptionT.none
       else
         val segments = req.uri.path.segments.map(_.decoded()).filter(_.nonEmpty).toList
         segments match
@@ -46,21 +62,33 @@ object StaticRoutes:
 
   private def serve(root: Path, segments: List[String], req: Request[IO]): OptionT[IO, Response[IO]] =
     val requested = segments.foldLeft(root)(_ / _)
-    val inside    = requested.normalize.startsWith(root)
     val file      =
-      if inside && segments.nonEmpty then lookup(requested, req)
-      else OptionT.none[IO, Response[IO]]
-    val isAsset = segments.headOption.contains("assets")
-    file.orElse(if isAsset then OptionT.none else lookup(root / IndexName, req))
+      if segments.isEmpty then OptionT.none[IO, Response[IO]]
+      else OptionT.liftF(staysInside(root, requested)).filter(identity).flatMap(_ => lookup(requested, req))
+    file
+      .orElse(if isAsset(segments) then OptionT.none else lookup(root / IndexName, req))
       .map(res => withCache(res, segments))
+
+  // Real paths, so a symlink inside the directory that points outside it is not followed. A path that does
+  // not exist has no real path and is not served.
+  private def staysInside(root: Path, requested: Path): IO[Boolean] =
+    (for
+      realRoot <- Files[IO].realPath(root)
+      real     <- Files[IO].realPath(requested)
+    yield real.startsWith(realRoot)).handleError(_ => false)
+
+  private def isAsset(segments: List[String]): Boolean = segments.headOption.contains("assets")
 
   private def lookup(path: Path, req: Request[IO]): OptionT[IO, Response[IO]] =
     StaticFile.fromPath(path, Some(req))
 
   private def withCache(res: Response[IO], segments: List[String]): Response[IO] =
     val name = segments.lastOption.getOrElse(IndexName)
-    if segments.headOption.contains("assets") then res.putHeaders(forever)
-    else if RevalidateNames.contains(name) || res.contentType.exists(_.mediaType == MediaType.text.html) then
+    if isAsset(segments) then res.putHeaders(forever)
+    else if segments.headOption.contains("icons") then res.putHeaders(daily)
+    else if RevalidateNames.contains(name) || name.startsWith("workbox-") ||
+      res.contentType.exists(_.mediaType == MediaType.text.html)
+    then
       res.putHeaders(revalidate)
     else res
 end StaticRoutes

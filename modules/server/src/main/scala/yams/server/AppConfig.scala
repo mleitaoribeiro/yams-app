@@ -53,6 +53,7 @@ object AppConfig:
       variable("YAMS_HTTP_PORT").as[Port].default(port"8080"),
       variable("YAMS_GAME_IDLE_TIMEOUT").as(using positiveDuration).default(24.hours),
       variable("YAMS_EVICTION_INTERVAL").as(using positiveDuration).default(1.hour),
-      variable("YAMS_STATIC_DIR").map(Path(_)).option,
+      // A blank value (`YAMS_STATIC_DIR=`) means unset: an empty path would be the working directory.
+      variable("YAMS_STATIC_DIR").option.map(_.map(_.trim).filter(_.nonEmpty).map(Path(_))),
     ).parMapN(AppConfig.apply)
 end AppConfig
