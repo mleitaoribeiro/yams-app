@@ -54,7 +54,6 @@ export const pt = {
     'Abre a app pelo endereço da rede (ex.: 192.168.…) para o link funcionar noutros telemóveis.',
 
   'game.exit': 'Início',
-  'game.code': 'Código',
   'game.yourTurn': 'A tua vez',
   'game.turnOf': 'Vez de {name}',
   'game.you': '(tu)',
@@ -70,7 +69,6 @@ export const pt = {
   'last.by': ' — por {by}',
 
   'entry.title': '{name} · {category}',
-  'entry.hint': 'Valores: {allowed}',
   'entry.field': 'Pontos',
   'entry.invalid': 'Valor inválido. {category} aceita {allowed}.',
   'entry.cross': 'Riscar (0)',

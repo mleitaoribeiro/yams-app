@@ -59,6 +59,9 @@ export function ScoreEntrySheet({ playerName, category, pending, onSubmit, onClo
               : ''}
           </p>
           <div className="sheet-actions">
+            <button type="button" className="sheet-no" onClick={onClose}>
+              {t('entry.cancel')}
+            </button>
             <button type="button" className="sheet-cross" disabled={pending} onClick={() => onSubmit(0)}>
               {t('entry.cross')}
             </button>

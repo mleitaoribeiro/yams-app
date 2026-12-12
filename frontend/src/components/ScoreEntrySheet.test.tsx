@@ -39,6 +39,13 @@ describe('ScoreEntrySheet', () => {
     expect(field().getAttribute('inputmode')).toBe('numeric')
   })
 
+  it('closes with Cancelar without scoring', () => {
+    const { onSubmit, onClose } = renderSheet()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
   it('focuses the number field on mount', () => {
     renderSheet()
     expect(document.activeElement).toBe(field())

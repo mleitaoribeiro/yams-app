@@ -56,7 +56,6 @@ export const en: Messages = {
     'Open the app through the network address (e.g. 192.168.…) so the link works on other phones.',
 
   'game.exit': 'Home',
-  'game.code': 'Code',
   'game.yourTurn': 'Your turn',
   'game.turnOf': "{name}'s turn",
   'game.you': '(you)',
@@ -72,7 +71,6 @@ export const en: Messages = {
   'last.by': ' — by {by}',
 
   'entry.title': '{name} · {category}',
-  'entry.hint': 'Values: {allowed}',
   'entry.field': 'Points',
   'entry.invalid': 'Invalid value. {category} accepts {allowed}.',
   'entry.cross': 'Cross out (0)',
