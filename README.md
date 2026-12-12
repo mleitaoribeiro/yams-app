@@ -16,15 +16,22 @@ With Docker:
 docker compose up --build
 ```
 
-With sbt (JDK 21 and sbt 1.13.1, see below):
+With sbt (JDK 21 and sbt 1.13.1, see below), the API only:
 
 ```bash
 sbt server/run
 ```
 
-With Docker, the image also contains the phone web app, so the whole app is at `http://localhost:8080`
-(phones on the same Wi-Fi: `http://<mac-ip>:8080`). With sbt, only the API is served unless you set
-`YAMS_STATIC_DIR`. Either way, the API is at `http://localhost:8080/api/v1`. **[docs/getting-started.md](docs/getting-started.md)**
+With sbt, the whole app (also needs Node.js, see [Frontend](#frontend)): build the web app once, then
+point the server at it:
+
+```bash
+cd frontend && npm install && npm run build && cd ..
+YAMS_STATIC_DIR="$PWD/frontend/dist" sbt server/run
+```
+
+With Docker, or with sbt and `YAMS_STATIC_DIR`, the whole app is at `http://localhost:8080` (phones on
+the same Wi-Fi: `http://<mac-ip>:8080`). Either way, the API is at `http://localhost:8080/api/v1`. **[docs/getting-started.md](docs/getting-started.md)**
 has the full setup, configuration, a walkthrough of a two-player game with `curl`, and troubleshooting.
 
 ## Features

@@ -124,6 +124,21 @@ Configuration comes from the same environment variables as in Docker, with `YAMS
 YAMS_HTTP_PORT=9090 sbt server/run
 ```
 
+#### The whole app without Docker
+
+To serve the phone web app and the API together from sbt, as the Docker image does, build the web app
+once (this needs Node.js, see [section 4](#4-run-the-frontend)) and point the server at the build:
+
+```bash
+cd frontend && npm install && npm run build && cd ..
+YAMS_STATIC_DIR="$PWD/frontend/dist" sbt server/run
+```
+
+The whole app is then at `http://localhost:8080`, and phones on the same Wi-Fi open
+`http://<mac-ip>:8080`. The server refuses to start if the folder is missing or has no `index.html`, so
+build first. Run `npm run build` again after changing the frontend; for day-to-day frontend work the
+dev server in section 4 reloads by itself.
+
 To run the packaged app without sbt keeping it alive, which is what the Docker image does:
 
 ```bash
