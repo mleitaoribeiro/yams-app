@@ -53,9 +53,9 @@ class TurnSuite extends ScalaCheckSuite:
     )
 
   private def sheetOf(game: Game, p: Player): ScoreSheet = game match
-    case g: Game.InProgress => g.sheets.getOrElse(p.id, ScoreSheet.empty)
-    case g: Game.Finished   => g.sheets.getOrElse(p.id, ScoreSheet.empty)
-    case _: Game.Lobby      => ScoreSheet.empty
+    case g: Game.InProgress                => g.sheets.getOrElse(p.id, ScoreSheet.empty)
+    case g: Game.Finished                  => g.sheets.getOrElse(p.id, ScoreSheet.empty)
+    case _: Game.Lobby | _: Game.Cancelled => ScoreSheet.empty
 
   test("any player may enter the current player's score"):
     val game  = started(3)
@@ -156,15 +156,15 @@ class TurnSuite extends ScalaCheckSuite:
       val (game, count) = playOut(n, choices.take(13 * n * 2))
       count == 13 * n &&
       (game match
-        case _: Game.Finished                   => true
-        case _: Game.InProgress | _: Game.Lobby => false)
+        case _: Game.Finished                                       => true
+        case _: Game.InProgress | _: Game.Lobby | _: Game.Cancelled => false)
 
   test("a 2-player game finishes after exactly 26 actions"):
     val (game, count) = playOut(2, List.fill(52)(0))
     assertEquals(count, 26)
     game match
-      case _: Game.Finished                   => ()
-      case _: Game.InProgress | _: Game.Lobby => fail("expected Finished")
+      case _: Game.Finished                                       => ()
+      case _: Game.InProgress | _: Game.Lobby | _: Game.Cancelled => fail("expected Finished")
 
   test("the last action finishes the game and keeps lastAction for undo"):
     val (game, _) = playOut(1, List.fill(26)(0))

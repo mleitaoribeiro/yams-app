@@ -21,9 +21,9 @@ class UndoSuite extends FunSuite:
     ok(lobby.start(a.id))
 
   private def sheetOf(game: Game, p: Player): ScoreSheet = game match
-    case g: Game.InProgress => g.sheets.getOrElse(p.id, ScoreSheet.empty)
-    case g: Game.Finished   => g.sheets.getOrElse(p.id, ScoreSheet.empty)
-    case _: Game.Lobby      => ScoreSheet.empty
+    case g: Game.InProgress                => g.sheets.getOrElse(p.id, ScoreSheet.empty)
+    case g: Game.Finished                  => g.sheets.getOrElse(p.id, ScoreSheet.empty)
+    case _: Game.Lobby | _: Game.Cancelled => ScoreSheet.empty
 
   /** A solo game where `a` has filled every box but `last`, with a Yams scored. */
   private def soloOneBoxLeft(last: Category): Game =
@@ -32,15 +32,16 @@ class UndoSuite extends FunSuite:
       ok(g.score(a.id, a.id, cat, if cat == Category.Yams then 50 else 0))
 
   private def lastActionOf(game: Game): Option[LastAction] = game match
-    case g: Game.InProgress => g.lastAction
-    case g: Game.Finished   => g.lastAction
-    case _: Game.Lobby      => None
+    case g: Game.InProgress                => g.lastAction
+    case g: Game.Finished                  => g.lastAction
+    case _: Game.Lobby | _: Game.Cancelled => None
 
   /** The game as undo restores it: same state, but only one level of undo, so no `lastAction`. */
   private def withoutLast(game: Game): Game = game match
     case g: Game.InProgress => g.copy(lastAction = None)
     case g: Game.Finished   => g.copy(lastAction = None)
     case g: Game.Lobby      => g
+    case g: Game.Cancelled  => g
 
   test("undo restores the previous sheet and turn"):
     val before = started(2)

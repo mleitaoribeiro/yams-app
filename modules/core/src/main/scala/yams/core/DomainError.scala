@@ -17,3 +17,4 @@ enum DomainError:
   case StaleTurn
   case UnknownPlayer
   case NothingToUndo
+  case GameCancelled
