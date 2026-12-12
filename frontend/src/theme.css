@@ -129,7 +129,9 @@ body {
 
 /* Score grid */
 .grid-wrap {
-  overflow-x: auto;
+  /* The Game screen can set --grid-offset to the space its header and bottom bar need. */
+  max-height: calc(100dvh - var(--grid-offset, 180px));
+  overflow: auto;
   background: var(--paper);
   color: var(--ink);
   border-radius: 14px;
@@ -168,6 +170,13 @@ body {
 }
 
 .score-grid thead th:first-child { left: 0; z-index: 3; }
+
+.score-grid thead th:not(:first-child) {
+  max-width: 7rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .score-grid .turn { background: var(--gold-soft); }
 .score-grid thead th.turn { background: var(--gold); color: var(--ink); }
 .score-grid .crossed { color: var(--red); }

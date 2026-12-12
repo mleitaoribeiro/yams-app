@@ -101,7 +101,7 @@ export function ScoreGrid({ view, me, onPick }: Props) {
           <tr>
             <th scope="col" />
             {view.players.map((p) => (
-              <th key={p.id} scope="col" className={colClass(p.id)}>
+              <th key={p.id} scope="col" className={colClass(p.id)} title={p.name}>
                 {p.id === me ? `${p.name} ${t('game.you')}` : p.name}
               </th>
             ))}
