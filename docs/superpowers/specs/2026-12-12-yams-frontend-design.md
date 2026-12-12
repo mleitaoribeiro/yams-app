@@ -72,7 +72,7 @@ everyone instead.
 |---|---|
 | Stack | TypeScript + React, built with Vite |
 | Score sheet | Option A: full grid like paper — boxes in rows, players in columns, current player's column highlighted |
-| Entering points | Tap an empty box in the current player's column → a bottom sheet with an empty number field (numeric keypad) → **Marcar**; a separate **Riscar (0)** button |
+| Entering points | Tap an empty box in the current player's column → a bottom sheet with an empty number field (numeric keypad) → **Marcar**; a separate **Riscar (0)** button. Fixed-score boxes (Full House, straights, Yams) have no field: **Riscar (0)** or **Marcar <score>** |
 | Invalid values | Checked on the phone before sending; message lists the allowed values; Marcar disabled until valid |
 | Triângulo / Quadrado | Sum of all five dice: 0 or 5–30 (backend fixed in `da2756c`) |
 | Box names | AGENTS.md §2 Portuguese column; straights are **Pequena sequência** / **Grande sequência** |
@@ -183,10 +183,12 @@ whose socket is down still learns of the cancel. The offline game has no host an
 
 ### Entering points
 
-Tap "＋" → bottom sheet "<nome> · <casa>", hint with the allowed range ("0 ou 5 a 30", "0 ou 25",
+Tap "＋" → bottom sheet "<nome> · <casa>", hint with the allowed range ("0 ou 5 a 30",
 "0, 4, 8 … 20"), a number field with `inputmode="numeric"`, **Riscar (0)** (pink) and **Marcar** (lime).
 Marcar is disabled while the field is empty or invalid; an invalid value shows "Valor inválido. <Casa>
-aceita …". Sends `POST /scores {playerId: currentPlayerId, category, points}`.
+aceita …". Boxes with one fixed score (Full House 25, Pequena sequência 30, Grande sequência 40,
+Yams 50) have no field and no hint: just **Riscar (0)** and **Marcar 25/30/40/50**. Either way it sends
+`POST /scores {playerId: currentPlayerId, category, points}`.
 
 Allowed values mirror `Points.allowed` in `core` (a small TS table, tested against the same lists):
 Ones…Sixes 0..5×face in steps of face; Triângulo, Quadrado, Chance 0 or 5–30; Full House 0/25;

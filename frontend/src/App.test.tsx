@@ -155,7 +155,6 @@ test('an invalid points error names the box in the phone language', async () => 
   m.scoreBox.mockRejectedValue(new api.ApiError('INVALID_POINTS', 400, { category: 'FULL_HOUSE', value: 7 }))
   renderApp()
   await userEvent.click(await screen.findByRole('button', { name: /Marcar Full House — Ana/ }))
-  await userEvent.type(screen.getByRole('textbox'), '25')
   await userEvent.click(screen.getByRole('button', { name: 'Marcar 25' }))
   expect(await screen.findByText('Valor inválido para Full House.')).toBeInTheDocument()
 })

@@ -16,6 +16,11 @@ const FIXED: Partial<Record<Category, number>> = {
   YAMS: 50,
 }
 
+/** The one score a box can take besides 0 (Full House, straights, Yams), else null. */
+export function fixedPoints(category: Category): number | null {
+  return FIXED[category] ?? null
+}
+
 /** Points a box accepts, ascending; 0 is crossing the box out. */
 export function allowedPoints(category: Category): number[] {
   const face = UPPER_FACE[category]
