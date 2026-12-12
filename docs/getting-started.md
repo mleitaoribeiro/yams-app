@@ -204,16 +204,24 @@ get a printable table instead of JSON:
 curl -s $API/games/$GAME/result -H "X-Player-Token: $ANA_TOKEN" -H 'Accept: text/plain'
 ```
 
-## Run the frontend
+## 4. Run the frontend
 
-The phone web app is in `frontend/`. It needs Node.js 26.14.0 (LTS) and a running backend.
+The phone web app is in `frontend/`. It needs Node.js 26.14.0 and a running backend.
 
-1. Install Node: download the 26.14.0 macOS archive from <https://nodejs.org>, unpack it into
-   `~/.local/node`, and add it to your shell:
+1. Install Node. Download `node-v26.14.0-darwin-x64.tar.gz` (Intel Macs) or
+   `node-v26.14.0-darwin-arm64.tar.gz` (Apple silicon) and `SHASUMS256.txt` from
+   <https://nodejs.org/dist/v26.14.0/>. Check the archive against the checksum list, unpack it, and point
+   `~/.local/node` at the unpacked folder (use `arm64` instead of `x64` on Apple silicon):
 
    ```bash
-   export PATH="$HOME/.local/node/bin:$PATH"
+   shasum -a 256 -c SHASUMS256.txt --ignore-missing
+   mkdir -p ~/.local
+   tar -xzf node-v26.14.0-darwin-x64.tar.gz -C ~/.local
+   ln -sfn ~/.local/node-v26.14.0-darwin-x64 ~/.local/node
+   echo 'export PATH="$HOME/.local/node/bin:$PATH"' >> ~/.zshrc
    ```
+
+   Open a new terminal (or run `source ~/.zshrc`), then check `node --version` prints `v26.14.0`.
 
 2. Start the backend in one terminal, with either `sbt server/run` or `docker compose up --build`. It
    listens on port 8080.
@@ -225,7 +233,11 @@ The phone web app is in `frontend/`. It needs Node.js 26.14.0 (LTS) and a runnin
 
    Open `http://localhost:5173`. The dev server forwards `/api` (including the WebSocket) to the backend.
 4. To play from phones, connect them to the same Wi-Fi as your computer and open
-   `http://<mac-ip>:5173`, where `<mac-ip>` is your computer's local address.
+   `http://<mac-ip>:5173`, where `<mac-ip>` is your computer's local address. Find it in System Settings
+   → Wi-Fi → Details, or run `ipconfig getifaddr en0`.
+
+The dev server forwards `/api` to `localhost:8080` (set in `frontend/vite.config.ts`), so keep the
+backend on its default port 8080 while developing.
 
 Other commands, all run inside `frontend/`:
 
@@ -235,7 +247,7 @@ npm run lint     # lint
 npm run build    # type-check and build for production
 ```
 
-## 4. Troubleshooting
+## 5. Troubleshooting
 
 | Symptom | Fix |
 |---------|-----|

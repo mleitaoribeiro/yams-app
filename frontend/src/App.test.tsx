@@ -96,3 +96,51 @@ test('a vanished game shows the gone message', async () => {
   await waitFor(() => expect(screen.getByText('Esse jogo já não existe.')).toBeInTheDocument())
   expect(screen.getByLabelText('O teu nome')).toBeInTheDocument()
 })
+
+test('a stored session without a view yet shows a loading state with a way out', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(stored))
+  m.getGame.mockReturnValue(new Promise(() => {}))
+  renderApp()
+  expect(screen.getByText('A carregar…')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Sair do jogo' }))
+  expect(localStorage.getItem('yams.session')).toBeNull()
+  expect(screen.getByLabelText('O teu nome')).toBeInTheDocument()
+})
+
+test('a share link for a different code shows Home with the code, keeping the stored game', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(stored))
+  window.history.replaceState(null, '', '/?codigo=ABC234')
+  m.getGame.mockResolvedValue(lobbyView())
+  renderApp()
+  expect(await screen.findByLabelText('Código')).toHaveValue('ABC234')
+  expect(localStorage.getItem('yams.session')).not.toBeNull()
+})
+
+test('a share link for the stored game continues it', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(stored))
+  window.history.replaceState(null, '', '/?codigo=K7Q2MX')
+  m.getGame.mockResolvedValue(lobbyView())
+  renderApp()
+  expect(await screen.findByText('K7Q2MX')).toBeInTheDocument()
+  expect(screen.queryByLabelText('O teu nome')).not.toBeInTheDocument()
+})
+
+test('dismissing the Home message closes it', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(stored))
+  m.getGame.mockRejectedValue(new api.ApiError('UNKNOWN_GAME', 404))
+  renderApp()
+  await screen.findByText('Esse jogo já não existe.')
+  await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+  expect(screen.queryByText('Esse jogo já não existe.')).not.toBeInTheDocument()
+})
+
+test('an invalid points error names the box in the phone language', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(stored))
+  m.getGame.mockResolvedValue(inProgressView())
+  m.scoreBox.mockRejectedValue(new api.ApiError('INVALID_POINTS', 400, { category: 'FULL_HOUSE', value: 7 }))
+  renderApp()
+  await userEvent.click(await screen.findByRole('button', { name: /Marcar Full House — Ana/ }))
+  await userEvent.type(screen.getByRole('textbox'), '25')
+  await userEvent.click(screen.getByRole('button', { name: 'Marcar 25' }))
+  expect(await screen.findByText('Valor inválido para Full House.')).toBeInTheDocument()
+})

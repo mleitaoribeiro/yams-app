@@ -86,6 +86,8 @@ export const pt = {
   'result.place': '{place}.º',
   'result.new': 'Novo jogo',
 
+  'app.loading': 'A carregar…',
+  'app.leave': 'Sair do jogo',
   'banner.reconnecting': 'Sem ligação — a reconectar…',
   'toast.dismiss': 'Fechar',
 

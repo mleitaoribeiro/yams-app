@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ConnectionBanner } from './components/ConnectionBanner'
 import { Toast } from './components/Toast'
 import { useT } from './i18n/I18n'
 import { useOnlineGame } from './online/useOnlineGame'
@@ -7,7 +8,7 @@ import { Home } from './screens/Home'
 import { Lobby } from './screens/Lobby'
 import { Result } from './screens/Result'
 import { codeFromUrl } from './session'
-import type { Category } from './game/types'
+import { CATEGORIES, type Category } from './game/types'
 import type { OnlineState } from './online/onlineReducer'
 
 /** Follows the browser's online/offline events so Home can disable the online buttons. */
@@ -27,7 +28,7 @@ function useIsOnline(): boolean {
 }
 
 function isCategory(value: unknown): value is Category {
-  return typeof value === 'string'
+  return CATEGORIES.some((c) => c === value)
 }
 
 /** Picks the screen from the online game state: Home, Lobby, Game or Result. */
@@ -39,6 +40,8 @@ export default function App() {
   // Read once: the link's code only pre-fills the first join form; the address bar is left alone.
   const [initialCode] = useState(() => codeFromUrl(window.location.search))
   const entering = useRef(false)
+  // A share link only overrides the stored game that was open when the page loaded.
+  const [loadedGameId] = useState(() => game.state.session?.gameId)
   const [goneDismissed, setGoneDismissed] = useState(false)
 
   const translate = useCallback(
@@ -67,8 +70,28 @@ export default function App() {
   const errorText = state.error === null ? null : translate(state.error)
   const { view, session } = state
 
-  if (session === null || view === null) {
-    if (session !== null) return <main className="screen" aria-busy="true" />
+  if (session !== null && view === null) {
+    return (
+      <>
+        {state.live === 'down' && <ConnectionBanner />}
+        <main className="screen" aria-busy="true">
+          <h1 className="title">{t('app.title')}</h1>
+          <p className="hint">{t('app.loading')}</p>
+          <button type="button" className="btn secondary" onClick={game.leave}>
+            {t('app.leave')}
+          </button>
+        </main>
+      </>
+    )
+  }
+
+  // The stored game stays until a new one is created or joined (the session is replaced then).
+  const otherGameLink =
+    session !== null && view !== null && initialCode !== null && session.gameId === loadedGameId
+      ? initialCode !== view.joinCode
+      : false
+
+  if (session === null || view === null || otherGameLink) {
     const message = state.gone && !goneDismissed ? t('home.gameGone') : (errorText ?? undefined)
     return (
       <Home
@@ -104,8 +127,14 @@ export default function App() {
     )
   }
   if (view.status === 'FINISHED' && state.result !== null) {
-    return <Result result={state.result} view={view} actions={game.actions} onNewGame={game.leave} />
+    return (
+      <>
+        {errorText !== null && <Toast message={errorText} onDismiss={game.dismissError} />}
+        <Result result={state.result} view={view} actions={game.actions} onNewGame={game.leave} />
+      </>
+    )
   }
+  // FINISHED without a result yet: keep the grid until getResult succeeds (it is refetched on reconnect).
   return (
     <Game
       view={view}

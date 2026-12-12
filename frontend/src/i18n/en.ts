@@ -88,6 +88,8 @@ export const en: Messages = {
   'result.place': '#{place}',
   'result.new': 'New game',
 
+  'app.loading': 'Loading…',
+  'app.leave': 'Leave game',
   'banner.reconnecting': 'Connection lost — reconnecting…',
   'toast.dismiss': 'Close',
 

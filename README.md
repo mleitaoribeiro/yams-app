@@ -42,6 +42,8 @@ Scala 3.9 · sbt 1.13 · JDK 21 (Azul Zulu) · cats-effect 3 · fs2 · http4s 0.
 ciris · log4cats + logback · munit + ScalaCheck. Exact versions are pinned in
 [`project/Dependencies.scala`](project/Dependencies.scala) and listed in [`AGENTS.md`](AGENTS.md).
 
+Frontend: Node 26.14.0 · Vite · React · TypeScript · Vitest · oxlint.
+
 ## Frontend
 
 The phone web app lives in `frontend/` (Vite, React, TypeScript). It talks to the backend through the

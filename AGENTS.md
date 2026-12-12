@@ -10,8 +10,8 @@ dice at the table; the app records scores, enforces the rules, and computes tota
 
 - Every player uses **their own phone** and joins a **shared game**. Everyone sees every score
   update live.
-- This repository is the **backend**: a Scala HTTP + WebSocket service. Code, API, identifiers,
-  logs and docs are in **English**. The frontend lives in `frontend/` and is in **Portuguese and
+- This repository holds the Scala HTTP + WebSocket backend and, in `frontend/`, the web frontend.
+  Code, API, identifiers, logs and docs are in **English**. The frontend lives in `frontend/` and is in **Portuguese and
   English**; the backend never returns user-facing text, only stable codes the frontend translates.
 - Business rules are the heart of the project. They live in a pure module with no framework
   dependencies and are the most heavily tested code in the repo.
@@ -69,6 +69,7 @@ Exact scoring per category is defined in
 | Hot restart    | sbt-revolver                                | 0.10.0    |
 | Packaging      | sbt-native-packager (`server/stage`)        | 1.11.1    |
 | Container      | Docker (Zulu JDK 21 build, Zulu JRE 21 run) | —         |
+| Frontend       | Node, Vite, React, TypeScript, Vitest, oxlint (in `frontend/`) | Node 26.14.0 |
 
 Rules:
 - Pin every version in `project/Dependencies.scala`. No version ranges, no `latest`.
@@ -124,6 +125,14 @@ docker compose up --build   # build the image and run it on localhost:8080
 sbt scalafmtAll scalafmtSbt # format code and build files
 sbt "scalafixAll"           # apply lint rewrites
 sbt check                   # CI gate: format check + scalafix --check + test (alias in build.sbt)
+
+# Frontend (needs Node 26.14.0, see docs/getting-started.md)
+cd frontend
+npm install                 # install dependencies
+npm run dev                 # dev server on :5173, proxies /api to :8080
+npm test                    # unit and component tests
+npm run lint                # lint
+npm run build               # type-check and build
 ```
 
 Run `sbt check` before every commit. It must pass with zero warnings.
