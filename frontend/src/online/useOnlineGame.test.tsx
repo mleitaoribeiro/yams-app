@@ -213,6 +213,41 @@ describe('useOnlineGame', () => {
     expect(result.current.state.pending).toBe(true)
   })
 
+  it('retries the result after a failed fetch, on reconnect and on a new pushed view', async () => {
+    m.getGame.mockResolvedValue(finishedView())
+    m.getResult.mockRejectedValueOnce(new api.ApiError('NETWORK', 0)).mockResolvedValue(resultWithTie())
+    const { result } = renderHook(() => useOnlineGame())
+    await waitFor(() => expect(m.getResult).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(result.current.state.error?.key).toBe('error.NETWORK'))
+    expect(result.current.state.result).toBeNull()
+    act(() => FakeSocket.instances[0]?.open())
+    await waitFor(() => expect(result.current.state.result).not.toBeNull())
+    expect(m.getResult).toHaveBeenCalledTimes(2)
+  })
+
+  it('retries the result when a new finished view is pushed', async () => {
+    m.getGame.mockResolvedValue(finishedView())
+    m.getResult.mockRejectedValueOnce(new api.ApiError('NETWORK', 0)).mockResolvedValue(resultWithTie())
+    const { result } = renderHook(() => useOnlineGame())
+    await waitFor(() => expect(m.getResult).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(result.current.state.error).not.toBeNull())
+    act(() => FakeSocket.instances[0]?.message(JSON.stringify(finishedView())))
+    await waitFor(() => expect(result.current.state.result).not.toBeNull())
+    expect(m.getResult).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not refetch a result it already holds', async () => {
+    m.getGame.mockResolvedValue(finishedView())
+    m.getResult.mockResolvedValue(resultWithTie())
+    const { result } = renderHook(() => useOnlineGame())
+    await waitFor(() => expect(result.current.state.result).not.toBeNull())
+    act(() => {
+      FakeSocket.instances[0]?.open()
+      FakeSocket.instances[0]?.message(JSON.stringify(finishedView()))
+    })
+    expect(m.getResult).toHaveBeenCalledTimes(1)
+  })
+
   it('a gone code on the stale-turn refresh clears the session', async () => {
     m.getGame.mockResolvedValueOnce(inProgressView())
     m.scoreBox.mockRejectedValue(new api.ApiError('STALE_TURN', 409))

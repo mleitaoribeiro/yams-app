@@ -81,10 +81,14 @@ export function useOnlineGame(): OnlineGame {
     }
   }, [gameId, playerId, playerToken, applyView, goneIfMissing])
 
-  // Fetch the result each time the game becomes finished.
-  const isFinished = state.view?.status === 'FINISHED'
+  // Fetch the result while the game is finished and none is held. A failed fetch is tried again on
+  // reconnect (`live` goes back to 'open') and on every new pushed view (`view` is a new object).
+  const view = state.view
+  const isFinished = view?.status === 'FINISHED'
+  const hasResult = state.result !== null
+  const { live } = state
   useEffect(() => {
-    if (!isFinished || gameId === undefined || playerToken === undefined) return
+    if (!isFinished || hasResult || gameId === undefined || playerToken === undefined) return
     let active = true
     api
       .getResult(gameId, playerToken)
@@ -97,7 +101,7 @@ export function useOnlineGame(): OnlineGame {
     return () => {
       active = false
     }
-  }, [isFinished, gameId, playerToken])
+  }, [isFinished, hasResult, gameId, playerToken, live, view])
 
   const failure = (e: unknown): api.ApiError => (e instanceof api.ApiError ? e : new api.ApiError('UNKNOWN', 0))
 
