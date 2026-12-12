@@ -71,6 +71,7 @@ export const pt = {
   'entry.invalid': 'Valor inválido. {category} aceita {allowed}.',
   'entry.cross': 'Riscar (0)',
   'entry.mark': 'Marcar',
+  'entry.markPoints': 'Marcar {points}',
   'entry.cancel': 'Cancelar',
 
   'extra.title': 'Yams extra para {name}: +50. Escolhe a casa a riscar:',

@@ -73,6 +73,7 @@ export const en: Messages = {
   'entry.invalid': 'Invalid value. {category} accepts {allowed}.',
   'entry.cross': 'Cross out (0)',
   'entry.mark': 'Score',
+  'entry.markPoints': 'Score {points}',
   'entry.cancel': 'Cancel',
 
   'extra.title': 'Extra Yams for {name}: +50. Choose the box to cross out:',

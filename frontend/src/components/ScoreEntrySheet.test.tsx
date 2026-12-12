@@ -1,21 +1,17 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { I18nProvider } from "../i18n/I18n";
-import { ScoreEntrySheet } from "./ScoreEntrySheet";
+import { fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { I18nProvider } from '../i18n/I18n'
+import { ScoreEntrySheet } from './ScoreEntrySheet'
 
 beforeEach(() => {
-  localStorage.setItem("yams.lang", "pt");
-});
+  localStorage.setItem('yams.lang', 'pt')
+})
 
 function renderSheet(
-  props: {
-    pending?: boolean;
-    onSubmit?: (p: number) => void;
-    onClose?: () => void;
-  } = {},
+  props: { pending?: boolean; onSubmit?: (p: number) => void; onClose?: () => void } = {},
 ) {
-  const onSubmit = props.onSubmit ?? vi.fn();
-  const onClose = props.onClose ?? vi.fn();
+  const onSubmit = props.onSubmit ?? vi.fn()
+  const onClose = props.onClose ?? vi.fn()
   render(
     <I18nProvider>
       <ScoreEntrySheet
@@ -26,88 +22,99 @@ function renderSheet(
         onClose={onClose}
       />
     </I18nProvider>,
-  );
-  return { onSubmit, onClose };
+  )
+  return { onSubmit, onClose }
 }
 
-const field = () => screen.getByRole("textbox");
-const mark = () => screen.getByRole("button", { name: /^Marcar/ });
-const type = (value: string) =>
-  fireEvent.change(field(), { target: { value } });
+const field = () => screen.getByRole('textbox')
+const mark = () => screen.getByRole('button', { name: /^Marcar/ }) as HTMLButtonElement
+const type = (value: string) => fireEvent.change(field(), { target: { value } })
 
-describe("ScoreEntrySheet", () => {
-  it("shows the title and the hint in an accessible dialog", () => {
-    renderSheet();
-    const dialog = screen.getByRole("dialog", { name: "Ana · Quadrado" });
-    expect(dialog.getAttribute("aria-modal")).toBe("true");
-    expect(screen.getByText("0 ou 5 a 30")).toBeTruthy();
-    expect(field().getAttribute("inputmode")).toBe("numeric");
-  });
+describe('ScoreEntrySheet', () => {
+  it('shows the title and the hint in an accessible dialog', () => {
+    renderSheet()
+    const dialog = screen.getByRole('dialog', { name: 'Ana · Quadrado' })
+    expect(dialog.getAttribute('aria-modal')).toBe('true')
+    expect(screen.getByText('0 ou 5 a 30')).toBeTruthy()
+    expect(field().getAttribute('inputmode')).toBe('numeric')
+  })
 
-  it.each(["", "17.5", "-5", "1e1", "4", "31"])(
-    "keeps Marcar disabled for %j",
-    (value) => {
-      renderSheet();
-      type(value);
-      expect((mark() as HTMLButtonElement).disabled).toBe(true);
-    },
-  );
+  it('focuses the number field on mount', () => {
+    renderSheet()
+    expect(document.activeElement).toBe(field())
+  })
 
-  it.each(["4", "31"])("explains the refusal of %j", (value) => {
-    renderSheet();
-    type(value);
-    expect(
-      screen.getByText("Valor inválido. Quadrado aceita 0 ou 5 a 30."),
-    ).toBeTruthy();
-  });
+  it.each(['', '   ', '17.5', '-5', '1e1', '4', '31'])('keeps Marcar disabled for %j', (value) => {
+    renderSheet()
+    type(value)
+    expect(mark().disabled).toBe(true)
+  })
 
-  it("does not complain while the field is empty", () => {
-    renderSheet();
-    expect(screen.queryByText(/Valor inválido/)).toBeNull();
-  });
+  it('disables Marcar again when a valid value is cleared', () => {
+    renderSheet()
+    type('17')
+    expect(mark().disabled).toBe(false)
+    type('')
+    expect(mark().disabled).toBe(true)
+  })
 
-  it("treats 017 as 17 and submits it", () => {
-    const { onSubmit } = renderSheet();
-    type("017");
-    fireEvent.click(screen.getByRole("button", { name: "Marcar 17" }));
-    expect(onSubmit).toHaveBeenCalledWith(17);
-  });
+  it.each(['4', '31'])('explains the refusal of %j', (value) => {
+    renderSheet()
+    type(value)
+    expect(screen.getByText('Valor inválido. Quadrado aceita 0 ou 5 a 30.')).toBeTruthy()
+  })
 
-  it("submits a valid value with Enter", () => {
-    const { onSubmit } = renderSheet();
-    type("20");
-    fireEvent.submit(field().closest("form") as HTMLFormElement);
-    expect(onSubmit).toHaveBeenCalledWith(20);
-  });
+  it.each(['', '   '])('does not complain about %j', (value) => {
+    renderSheet()
+    type(value)
+    expect(screen.queryByText(/Valor inválido/)).toBeNull()
+  })
 
-  it("does not submit an invalid value with Enter", () => {
-    const { onSubmit } = renderSheet();
-    type("4");
-    fireEvent.submit(field().closest("form") as HTMLFormElement);
-    expect(onSubmit).not.toHaveBeenCalled();
-  });
+  it('treats 017 as 17 and submits it', () => {
+    const { onSubmit } = renderSheet()
+    type('017')
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar 17' }))
+    expect(onSubmit).toHaveBeenCalledWith(17)
+  })
 
-  it("crosses out with 0", () => {
-    const { onSubmit } = renderSheet();
-    fireEvent.click(screen.getByRole("button", { name: "Riscar (0)" }));
-    expect(onSubmit).toHaveBeenCalledWith(0);
-  });
+  it('submits a valid value with Enter', () => {
+    const { onSubmit } = renderSheet()
+    type('20')
+    fireEvent.submit(field().closest('form') as HTMLFormElement)
+    expect(onSubmit).toHaveBeenCalledWith(20)
+  })
 
-  it("disables both buttons while pending", () => {
-    renderSheet({ pending: true });
-    type("20");
-    expect((mark() as HTMLButtonElement).disabled).toBe(true);
-    expect(
-      (screen.getByRole("button", { name: "Riscar (0)" }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
-  });
+  it('does not submit an invalid value with Enter', () => {
+    const { onSubmit } = renderSheet()
+    type('4')
+    fireEvent.submit(field().closest('form') as HTMLFormElement)
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
 
-  it("closes on Escape and on the overlay", () => {
-    const { onClose } = renderSheet();
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(onClose).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByTestId("sheet-overlay"));
-    expect(onClose).toHaveBeenCalledTimes(2);
-  });
-});
+  it('crosses out with 0', () => {
+    const { onSubmit } = renderSheet()
+    fireEvent.click(screen.getByRole('button', { name: 'Riscar (0)' }))
+    expect(onSubmit).toHaveBeenCalledWith(0)
+  })
+
+  it('disables both buttons while pending', () => {
+    renderSheet({ pending: true })
+    type('20')
+    expect(mark().disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Riscar (0)' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('closes on Escape and on the overlay', () => {
+    const { onClose } = renderSheet()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByTestId('sheet-overlay'))
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not close when the dialog itself is clicked', () => {
+    const { onClose } = renderSheet()
+    fireEvent.click(screen.getByRole('dialog'))
+    expect(onClose).not.toHaveBeenCalled()
+  })
+})
