@@ -2,10 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ConnectionBanner } from './components/ConnectionBanner'
 import { Toast } from './components/Toast'
 import { useT } from './i18n/I18n'
+import { errorKey } from './i18n/errors'
+import { useOfflineGame } from './offline/useOfflineGame'
 import { useOnlineGame } from './online/useOnlineGame'
 import { Game } from './screens/Game'
 import { Home } from './screens/Home'
 import { Lobby } from './screens/Lobby'
+import { OfflineSetup } from './screens/OfflineSetup'
 import { Result } from './screens/Result'
 import { codeFromUrl } from './session'
 import { CATEGORIES, type Category } from './game/types'
@@ -35,6 +38,11 @@ function isCategory(value: unknown): value is Category {
 export default function App() {
   const { t, categoryName } = useT()
   const game = useOnlineGame()
+  const offline = useOfflineGame()
+  // Offline play resumes straight into a saved game, unless an online game was open too.
+  const [offlineScreen, setOfflineScreen] = useState<'setup' | 'play' | null>(() =>
+    offline.saved && game.state.session === null ? 'play' : null,
+  )
   const online = useIsOnline()
   const { state } = game
   // Read once: the link's code only pre-fills the first join form; the address bar is left alone.
@@ -65,6 +73,44 @@ export default function App() {
     } finally {
       entering.current = false
     }
+  }
+
+  if (offlineScreen === 'setup') {
+    return (
+      <OfflineSetup
+        onStart={(names) => {
+          const failed = offline.start(names)
+          if (failed === null) setOfflineScreen('play')
+          return failed
+        }}
+        onBack={() => setOfflineScreen(null)}
+      />
+    )
+  }
+  if (offlineScreen === 'play' && offline.view !== null) {
+    const offlineError =
+      offline.error === null ? null : t(errorKey(offline.error), { category: '' })
+    const newGame = () => {
+      offline.clear()
+      setOfflineScreen(null)
+    }
+    if (offline.view.status === 'FINISHED' && offline.result !== null) {
+      return (
+        <>
+          {offlineError !== null && <Toast message={offlineError} onDismiss={offline.dismissError} />}
+          <Result result={offline.result} view={offline.view} actions={offline.actions} onNewGame={newGame} />
+        </>
+      )
+    }
+    // No `me` and no code: everyone plays on this phone, so the pill always reads "Vez de <name>".
+    return (
+      <Game
+        view={offline.view}
+        actions={offline.actions}
+        error={offlineError}
+        onDismissError={offline.dismissError}
+      />
+    )
   }
 
   const errorText = state.error === null ? null : translate(state.error)
@@ -98,8 +144,8 @@ export default function App() {
       <Home
         online={online}
         initialCode={initialCode}
-        offlineSaved={false}
-        onOffline={() => {}}
+        offlineSaved={offline.saved}
+        onOffline={() => setOfflineScreen(offline.saved ? 'play' : 'setup')}
         message={message}
         onDismissMessage={() => {
           setGoneDismissed(true)

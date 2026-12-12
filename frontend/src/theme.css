@@ -311,3 +311,19 @@ body {
 .ranking li.first .place { color: var(--ink); }
 .result .grid-wrap { background: var(--paper); color: var(--ink); border-radius: 14px; }
 .bottom-bar .new-game { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+
+.setup-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.setup-row { display: flex; align-items: center; gap: 6px; }
+.setup-name { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.125rem;
+  background: var(--paper-2);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.setup-error { color: var(--red); font-weight: 600; }

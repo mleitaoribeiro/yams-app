@@ -144,3 +144,40 @@ test('an invalid points error names the box in the phone language', async () => 
   await userEvent.click(screen.getByRole('button', { name: 'Marcar 25' }))
   expect(await screen.findByText('Valor inválido para Full House.')).toBeInTheDocument()
 })
+
+const startOffline = async (names: string[]) => {
+  await userEvent.click(screen.getByRole('button', { name: 'Jogar neste telemóvel' }))
+  for (const name of names) {
+    await userEvent.type(screen.getByLabelText('Nome do jogador'), name)
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
+  }
+  await userEvent.click(screen.getByRole('button', { name: 'Começar' }))
+}
+
+test('offline: play to the end shows the ranking, Novo jogo clears the save', async () => {
+  renderApp()
+  await startOffline(['Ana'])
+  expect(screen.getByText('Vez de Ana')).toBeInTheDocument()
+  expect(screen.queryByText(/\(tu\)/)).toBeNull()
+  for (let i = 0; i < 13; i++) {
+    await userEvent.click(screen.getAllByRole('button', { name: /^Marcar/ })[0] as HTMLElement)
+    await userEvent.click(screen.getByRole('button', { name: 'Riscar (0)' }))
+  }
+  expect(await screen.findByText('Resultado')).toBeInTheDocument()
+  expect(localStorage.getItem('yams.offline')).not.toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Novo jogo' }))
+  expect(localStorage.getItem('yams.offline')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Jogar neste telemóvel' })).toBeInTheDocument()
+})
+
+test('offline: a reload mid-game resumes it', async () => {
+  const first = renderApp()
+  await startOffline(['Ana', 'Bruno'])
+  await userEvent.click(screen.getAllByRole('button', { name: /^Marcar/ })[0] as HTMLElement)
+  await userEvent.click(screen.getByRole('button', { name: 'Riscar (0)' }))
+  expect(await screen.findByText('Vez de Bruno')).toBeInTheDocument()
+  first.unmount()
+  renderApp()
+  expect(screen.getByText('Vez de Bruno')).toBeInTheDocument()
+  expect(m.getGame).not.toHaveBeenCalled()
+})
