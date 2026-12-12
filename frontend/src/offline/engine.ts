@@ -41,7 +41,8 @@ interface Snapshot {
 }
 
 type Action =
-  { type: 'SCORED'; category: Category; points: number } | { type: 'EXTRA_YAMS'; crossOut: Category }
+  | { type: 'SCORED'; category: Category; points: number }
+  | { type: 'EXTRA_YAMS'; crossOut: Category }
 
 /**
  * A whole offline game as a plain, JSON-serialisable object. `last` keeps the state before the most
@@ -96,7 +97,7 @@ function act(g: LocalGame, change: (s: Sheet) => { action: Action; sheet: Sheet 
     current: g.current,
   }
   const sheets = { ...g.sheets, [player.id]: result.sheet }
-  // The turn always advances, even to a player whose sheet is already complete (as in core).
+  // Every action fills exactly one box, so everyone takes 13 actions and no sheet completes early.
   const current = (g.current + 1) % g.players.length
   return {
     ok: true,

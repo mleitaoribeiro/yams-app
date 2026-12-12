@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { allowedPoints } from '../game/rules'
-import { CATEGORIES, UPPER, type Category } from '../game/types'
+import { allowedPoints, canExtraYams } from '../game/rules'
+import { CATEGORIES, UPPER } from '../game/types'
 import {
   extraYamsLocal,
   localResult,
@@ -148,12 +148,11 @@ describe('extra Yams', () => {
     expect(errorOf(extraYamsLocal(g, 'YAMS'))).toBe('EXTRA_YAMS_NOT_ALLOWED')
   })
 
-  it('is refused when no other box is empty', () => {
+  it('is allowed when the crossed-out box is the only empty one, and then the game ends', () => {
     let g = game('Ana')
     for (const c of CATEGORIES) if (c !== 'CHANCE') g = must(scoreLocal(g, c, c === 'YAMS' ? 50 : 0))
-    // Only Chance is empty: crossing it out is still another empty box, so allowed
-    expect(extraYamsLocal(g, 'CHANCE').ok).toBe(true)
-    g = must(scoreLocal(g, 'CHANCE', 0))
+    // Only Chance is empty and it is not the Yams box, so it can be the cross-out.
+    g = must(extraYamsLocal(g, 'CHANCE'))
     expect(toView(g).status).toBe('FINISHED')
   })
 })
@@ -186,19 +185,32 @@ describe('undo', () => {
 })
 
 describe('finishing and ranking', () => {
-  it('finishes after 13 x N actions with no current player', () => {
-    const g = game('Ana', 'Bruno', 'Carla')
-    const v = toView(playAllZeros(g))
-    expect(v.status).toBe('FINISHED')
-    expect(v.currentPlayerId ?? null).toBeNull()
+  it('finishes after 13 x N actions with no current player and a result', () => {
+    const done = playAllZeros(game('Ana', 'Bruno', 'Carla'))
+    expect(toView(done).status).toBe('FINISHED')
+    expect(toView(done).currentPlayerId ?? null).toBeNull()
+    expect(localResult(done)).not.toBeNull()
+  })
+
+  it('has no result while the game is in progress, even with moves played', () => {
+    const g = must(scoreLocal(must(scoreLocal(game('Ana', 'Bruno'), 'ONES', 3)), 'ONES', 2))
     expect(localResult(g)).toBeNull()
   })
 
   it('shares places for ties and skips the next one (241/230/230 -> 1/2/2)', () => {
-    const base = game('Ana', 'Bruno', 'Carla')
-    const totals = [241, 230, 230]
-    // Craft finished games by direct scoring: easier through a tiny helper below.
-    const g = finishWith(base, totals)
+    // Upper 15 (under 63, no bonus) plus the lower boxes: 15 + 226, 15 + 215, 15 + 215.
+    const lower = (chance: number) => [30, 30, 25, 30, 40, 50, chance]
+    const sheets = [
+      [5, 10, 0, 0, 0, 0, ...lower(21)],
+      [5, 10, 0, 0, 0, 0, ...lower(10)],
+      [5, 10, 0, 0, 0, 0, ...lower(10)],
+    ]
+    let g = game('Ana', 'Bruno', 'Carla')
+    CATEGORIES.forEach((c, round) =>
+      sheets.forEach((points) => {
+        g = must(scoreLocal(g, c, points[round]))
+      }),
+    )
     const r = localResult(g)!
     expect(r.standings.map((s) => [s.name, s.place, s.total])).toEqual([
       ['Ana', 1, 241],
@@ -209,77 +221,53 @@ describe('finishing and ranking', () => {
   })
 })
 
-/** Finishes a game giving each player the wanted total using Chance/Yams/etc. */
-function finishWith(g: LocalGame, totals: number[]): LocalGame {
-  // Build per-player plans of 13 values summing to the wanted total.
-  const plans = totals.map((t) => plan(t))
-  let cur = g
-  for (let round = 0; round < CATEGORIES.length; round++)
-    plans.forEach((p) => {
-      cur = must(scoreLocal(cur, CATEGORIES[round], p[round]))
-    })
-  expect(toView(cur).sheets.map((s) => s.total)).toEqual(totals)
-  return cur
-}
-
-/** Upper 15 (no bonus), lower boxes chosen to sum to `target`. */
-function plan(target: number): number[] {
-  // lower order: 3K, 4K, FH, SS, LS, YAMS, CHANCE
-  const lower = (rest: number): number[] => {
-    // 241 = 50 + 40 + 30 + 25 + 30 + 30 + 36? keep within allowed sets via search
-    const sets = (
-      [
-        'THREE_OF_A_KIND',
-        'FOUR_OF_A_KIND',
-        'FULL_HOUSE',
-        'SMALL_STRAIGHT',
-        'LARGE_STRAIGHT',
-        'YAMS',
-        'CHANCE',
-      ] as Category[]
-    ).map(allowedPoints)
-    const search = (i: number, left: number): number[] | null => {
-      if (i === sets.length) return left === 0 ? [] : null
-      for (const v of [...sets[i]].reverse()) {
-        if (v > left) continue
-        const r = search(i + 1, left - v)
-        if (r) return [v, ...r]
-      }
-      return null
-    }
-    const found = search(0, rest)
-    if (!found) throw new Error('no plan')
-    return found
-  }
-  return [5, 10, 0, 0, 0, 0, ...lower(target - 15)]
-}
-
 describe('properties', () => {
-  const arbMoves = fc.array(fc.nat(), { minLength: 400, maxLength: 400 })
+  let extraCount = 0
+  const arbRolls = fc.array(fc.nat(), { minLength: 600, maxLength: 600 })
 
-  it('totals are consistent and the game finishes after exactly 13 x N actions', () => {
+  /** The view minus lastAction, which an undo clears. */
+  const withoutLast = (g: LocalGame) => ({ ...toView(g), lastAction: null })
+
+  it('random play, extra Yams and undo keep the sheets consistent and end after 13 x N actions', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 1, max: 4 }), arbMoves, (n, rolls) => {
+      fc.property(fc.integer({ min: 1, max: 4 }), arbRolls, (n, rolls) => {
         let g = game(...Array.from({ length: n }, (_, i) => `P${i}`))
         let actions = 0
         let i = 0
+        const roll = (m: number) => rolls[i++ % rolls.length] % m
         while (toView(g).status === 'IN_PROGRESS') {
           const v = toView(g)
           const sheet = v.sheets.find((s) => s.playerId === v.currentPlayerId)!
           const empty = CATEGORIES.filter((c) => sheet.boxes[c] === undefined)
-          const cat = empty[rolls[i++ % rolls.length] % empty.length]
-          const opts = allowedPoints(cat)
-          g = must(scoreLocal(g, cat, opts[rolls[i++ % rolls.length] % opts.length]))
+          // A player who just got to a complete sheet early would break the turn order: never happens.
+          expect(empty.length).toBeGreaterThan(0)
+          const others = empty.filter((c) => c !== 'YAMS')
+          let next: Outcome
+          if (canExtraYams(sheet) && others.length > 0 && roll(2) === 0) {
+            next = extraYamsLocal(g, others[roll(others.length)])
+          } else {
+            // Favour the Yams box so that 50 and then an extra Yams happen often.
+            const cat = empty.includes('YAMS') && roll(3) === 0 ? 'YAMS' : empty[roll(empty.length)]
+            const opts = allowedPoints(cat)
+            next = scoreLocal(g, cat, cat === 'YAMS' && roll(2) === 0 ? 50 : opts[roll(opts.length)])
+          }
+          const after = must(next)
+          if (after.last?.action.type === 'EXTRA_YAMS') extraCount++
           actions++
+          expect(withoutLast(must(undoLocal(after)))).toEqual(withoutLast(g))
+          g = after
           for (const s of toView(g).sheets) {
-            expect(s.total).toBe(s.upperTotal + s.bonus + s.lowerTotal)
+            const boxes = Object.values(s.boxes).reduce((a, b) => a + b, 0)
+            expect(s.total).toBe(boxes + s.bonus + (s.extraYams === null ? 0 : 50))
             expect(s.bonus).toBe(s.upperTotal >= 63 ? 35 : 0)
           }
         }
         expect(actions).toBe(13 * n)
         expect(localResult(g)!.standings).toHaveLength(n)
       }),
-      { numRuns: 30 },
+      { numRuns: 200, seed: 20261212 },
     )
+    // The walk must really exercise extra Yams.
+    expect(extraCount).toBeGreaterThan(20)
   })
 })
