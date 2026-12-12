@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearSession,
   codeFromUrl,
@@ -35,6 +35,27 @@ describe('session storage', () => {
     localStorage.setItem('yams.session', 'null')
     expect(loadSession()).toBeNull()
   })
+  it('writes under the raw key yams.session', () => {
+    saveSession(s)
+    expect(JSON.parse(localStorage.getItem('yams.session') ?? 'null')).toEqual(s)
+  })
+  it('does not throw when storage is blocked', () => {
+    const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    const rm = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    expect(loadSession()).toBeNull()
+    expect(() => saveSession(s)).not.toThrow()
+    expect(() => clearSession()).not.toThrow()
+    spy.mockRestore()
+    set.mockRestore()
+    rm.mockRestore()
+  })
   it('clears the session', () => {
     saveSession(s)
     clearSession()
@@ -49,6 +70,8 @@ describe('join codes', () => {
   it('rejects codes that are not 6 valid chars', () => {
     expect(codeFromUrl('?codigo=K7Q')).toBeNull()
     expect(codeFromUrl('?codigo=K7Q2M0')).toBeNull()
+    expect(codeFromUrl('?codigo=K7Q2MXA')).toBeNull()
+    expect(codeFromUrl('?codigo=')).toBeNull()
     expect(codeFromUrl('')).toBeNull()
   })
   it('filters typed input to the alphabet, max 6', () => {
@@ -64,6 +87,7 @@ describe('isLocalhost', () => {
     expect(isLocalhost('localhost')).toBe(true)
     expect(isLocalhost('127.0.0.1')).toBe(true)
     expect(isLocalhost('::1')).toBe(true)
+    expect(isLocalhost('[::1]')).toBe(true)
     expect(isLocalhost('y.onrender.com')).toBe(false)
   })
 })

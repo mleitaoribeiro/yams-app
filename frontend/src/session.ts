@@ -10,9 +10,9 @@ const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const CODE_LENGTH = 6
 
 export function loadSession(): Session | null {
-  const raw = localStorage.getItem(KEY)
-  if (raw === null) return null
   try {
+    const raw = localStorage.getItem(KEY)
+    if (raw === null) return null
     const v: unknown = JSON.parse(raw)
     if (typeof v !== 'object' || v === null) return null
     const { gameId, playerId, playerToken } = v as Record<string, unknown>
@@ -26,11 +26,19 @@ export function loadSession(): Session | null {
 }
 
 export function saveSession(s: Session): void {
-  localStorage.setItem(KEY, JSON.stringify(s))
+  try {
+    localStorage.setItem(KEY, JSON.stringify(s))
+  } catch {
+    // Storage blocked or full: the game still works, it just won't survive a reload.
+  }
 }
 
 export function clearSession(): void {
-  localStorage.removeItem(KEY)
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    // Storage blocked: nothing to clear.
+  }
 }
 
 /** Upper-cases, drops characters outside the join-code alphabet, keeps at most 6. */
@@ -54,5 +62,5 @@ export function shareLink(origin: string, code: string): string {
 }
 
 export function isLocalhost(hostname: string): boolean {
-  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1'
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]'
 }
