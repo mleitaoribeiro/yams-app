@@ -504,4 +504,86 @@ class GameRoutesSuite extends CatsEffectSuite:
         Some(json(s"""{"playerId":"${p.ana._1}","crossOut":"ONES"}""")),
       )
     yield assertEquals(code(r), (Status.UnprocessableContent, "EXTRA_YAMS_NOT_ALLOWED"))
+  test("POST /games/{id}/cancel by the host cancels a lobby: CANCELLED view, still readable"):
+    for
+      p <- lobby
+      r <- p.app.call(Method.POST, s"/games/${p.gameId}/cancel", Some(p.ana._2))
+      v <- p.app.call(Method.GET, s"/games/${p.gameId}", Some(p.bea._2))
+    yield
+      assertEquals(r._1, Status.Ok)
+      assertEquals(str(r._2, "status"), "CANCELLED")
+      assertEquals(r._2.hcursor.downField("players").values.map(_.size), Some(2))
+      assertEquals(str(v._2, "status"), "CANCELLED")
+
+  test("POST /games/{id}/cancel by the host cancels a game in progress"):
+    for
+      p <- started
+      r <- p.app.call(Method.POST, s"/games/${p.gameId}/cancel", Some(p.ana._2))
+    yield
+      assertEquals(r._1, Status.Ok)
+      assertEquals(str(r._2, "status"), "CANCELLED")
+      assertEquals(r._2.hcursor.get[Option[String]]("currentPlayerId"), Right(None))
+
+  test("cancel by a guest is NOT_HOST 403"):
+    for
+      p <- started
+      r <- p.app.call(Method.POST, s"/games/${p.gameId}/cancel", Some(p.bea._2))
+    yield assertEquals(code(r), (Status.Forbidden, "NOT_HOST"))
+
+  test("cancel without a token is UNAUTHORIZED 401; for an unknown game it is UNKNOWN_GAME 404"):
+    for
+      p       <- lobby
+      missing <- p.app.call(Method.POST, s"/games/${p.gameId}/cancel")
+      unknown <- p.app.call(
+        Method.POST,
+        "/games/00000000-0000-0000-0000-000000000000/cancel",
+        Some(p.ana._2),
+      )
+    yield
+      assertEquals(code(missing), (Status.Unauthorized, "UNAUTHORIZED"))
+      assertEquals(code(unknown), (Status.NotFound, "UNKNOWN_GAME"))
+
+  test("GAME_CANCELLED 409 for every command on a cancelled game"):
+    for
+      p     <- started
+      _     <- p.app.call(Method.POST, s"/games/${p.gameId}/cancel", Some(p.ana._2))
+      again <- p.app.call(Method.POST, s"/games/${p.gameId}/cancel", Some(p.ana._2))
+      start <- p.app.call(Method.POST, s"/games/${p.gameId}/start", Some(p.ana._2))
+      join  <- p.app.call(
+        Method.POST,
+        "/games/join",
+        body = Some(json(s"""{"joinCode":"${p.code}","playerName":"Cid"}""")),
+      )
+      scored <- score(p, p.ana._2, p.ana._1, "ONES", Json.fromInt(3))
+      extra  <- p.app.call(
+        Method.POST,
+        s"/games/${p.gameId}/extra-yams",
+        Some(p.ana._2),
+        Some(json(s"""{"playerId":"${p.ana._1}","crossOut":"ONES"}""")),
+      )
+      undo <- p.app.call(
+        Method.POST,
+        s"/games/${p.gameId}/undo",
+        Some(p.ana._2),
+        Some(json(s"""{"playerId":"${p.ana._1}"}""")),
+      )
+      result <- p.app.call(Method.GET, s"/games/${p.gameId}/result", Some(p.ana._2))
+    yield List(again, start, join, scored, extra, undo, result).foreach: r =>
+      assertEquals(code(r), (Status.Conflict, "GAME_CANCELLED"))
+
+  test("cancel on a finished game is GAME_FINISHED 409"):
+    for
+      p <- started
+      _ <- Category.values.toList.traverse_(c =>
+        List(p.ana, p.bea).traverse_(who =>
+          score(p, p.ana._2, who._1, yams.server.json.Codecs.categoryName(c), Json.fromInt(0))
+        )
+      )
+      r <- p.app.call(Method.POST, s"/games/${p.gameId}/cancel", Some(p.ana._2))
+    yield assertEquals(code(r), (Status.Conflict, "GAME_FINISHED"))
+
+  test("GAME_CANCELLED maps to 409"):
+    val r = ErrorMapping.toResponse(AppError.Domain(DomainError.GameCancelled))
+    assertEquals(r.status, Status.Conflict)
+    r.as[Json].map(b => assertEquals(str(b, "code"), "GAME_CANCELLED"))
 end GameRoutesSuite

@@ -32,8 +32,8 @@ class ResultTextSuite extends FunSuite:
         else ok(g.score(ana.id, ana.id, cat, Points.allowed(cat).max))
       ok(anaMove.score(bea.id, bea.id, cat, Points.allowed(cat).toList.sorted.lift(1).getOrElse(0)))
     game match
-      case f: Game.Finished                   => f
-      case _: Game.Lobby | _: Game.InProgress => fail("game should be finished")
+      case f: Game.Finished                                       => f
+      case _: Game.Lobby | _: Game.InProgress | _: Game.Cancelled => fail("game should be finished")
 
   test("render lays out the standings and one sheet column per player"):
     val standings = ok(finished.ranking)

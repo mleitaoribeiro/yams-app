@@ -79,6 +79,8 @@ object GameView:
       view(g, "IN_PROGRESS", g.hostId, g.sheets, g.lastAction)
     case g: Game.Finished =>
       view(g, "FINISHED", g.hostId, g.sheets, g.lastAction)
+    case g: Game.Cancelled =>
+      view(g, "CANCELLED", g.hostId, Map.empty, None)
 
   private def view(
       game: Game,

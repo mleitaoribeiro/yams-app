@@ -172,6 +172,7 @@ class GameServiceSuite extends CatsEffectSuite:
         case _: Game.Lobby      => "lobby"
         case _: Game.InProgress => "in-progress"
         case _: Game.Finished   => "finished"
+        case _: Game.Cancelled  => "cancelled"
       },
       List("lobby", "in-progress"),
     )

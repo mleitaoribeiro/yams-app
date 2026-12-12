@@ -53,6 +53,7 @@ object ErrorMapping:
     case DomainError.NotHost              => reply(Status.Forbidden, "NOT_HOST")
     case DomainError.GameNotStarted       => reply(Status.Conflict, "GAME_NOT_STARTED")
     case DomainError.GameFinished         => reply(Status.Conflict, "GAME_FINISHED")
+    case DomainError.GameCancelled        => reply(Status.Conflict, "GAME_CANCELLED")
     case DomainError.GameNotFinished      => reply(Status.Conflict, "GAME_NOT_FINISHED")
     case DomainError.StaleTurn            => reply(Status.Conflict, "STALE_TURN")
     case DomainError.UnknownPlayer        => reply(Status.Unauthorized, "UNKNOWN_PLAYER")

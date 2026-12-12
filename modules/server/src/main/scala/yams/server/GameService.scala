@@ -36,6 +36,10 @@ final class GameService(repo: GameRepository, hub: GameHub, ids: IdSource, clock
   def start(id: GameId, token: PlayerToken): IO[Either[AppError, Game]] =
     write(id, token)((game, by) => game.start(by))
 
+  /** Cancels the game for everyone; only the host may, and not once it is finished. */
+  def cancel(id: GameId, token: PlayerToken): IO[Either[AppError, Game]] =
+    write(id, token)((game, by) => game.cancel(by))
+
   /** The game as the player holding `token` sees it. */
   def view(id: GameId, token: PlayerToken): IO[Either[AppError, Game]] =
     repo.get(id).map(_.toRight(AppError.UnknownGame).flatMap(s => authorize(s, token).as(s.game)))
@@ -164,4 +168,5 @@ final class GameService(repo: GameRepository, hub: GameHub, ids: IdSource, clock
       case _: Game.Lobby      => IO.unit
       case _: Game.InProgress => IO.whenA(forward)(log.info(s"Game started gameId=${id.value}"))
       case _: Game.Finished   => IO.whenA(forward)(log.info(s"Game finished gameId=${id.value}"))
+      case _: Game.Cancelled  => IO.whenA(forward)(log.info(s"Game cancelled gameId=${id.value}"))
 end GameService

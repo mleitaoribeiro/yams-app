@@ -43,10 +43,15 @@ class LiveRoutesSuite extends CatsEffectSuite:
     case g: Game.InProgress => g.sheets.values.count(_.boxes.nonEmpty) >= filled
     case _: Game.Lobby      => false
     case _: Game.Finished   => false
+    case _: Game.Cancelled  => false
 
   private def isFinished(game: Game): Boolean = game match
-    case _: Game.Finished                   => true
-    case _: Game.Lobby | _: Game.InProgress => false
+    case _: Game.Finished                                       => true
+    case _: Game.Lobby | _: Game.InProgress | _: Game.Cancelled => false
+
+  private def isCancelled(game: Game): Boolean = game match
+    case _: Game.Cancelled                                     => true
+    case _: Game.Lobby | _: Game.InProgress | _: Game.Finished => false
 
   test("late subscriber receives current snapshot first"):
     for
@@ -107,6 +112,29 @@ class LiveRoutesSuite extends CatsEffectSuite:
         assert(isFinished(last), last.toString)
         assertEquals(a, Some(last))
         assertEquals(b, Some(last))
+
+  test("a live subscriber receives the cancelled snapshot when the host cancels"):
+    TestControl.executeEmbed:
+      for
+        svc        <- makeService
+        (ana, bea) <- startedGame(svc)
+        live       <- ok(svc.live(ana.gameId, bea.token))
+        read       <- live.filter(isCancelled).take(1).compile.toList.start
+        done       <- ok(svc.cancel(ana.gameId, ana.token))
+        seen       <- read.joinWithNever
+      yield
+        assert(isCancelled(done), done.toString)
+        assertEquals(seen, List(done))
+
+  test("a guest cannot cancel and subscribers see nothing"):
+    for
+      svc        <- makeService
+      (ana, bea) <- startedGame(svc)
+      refused    <- svc.cancel(ana.gameId, bea.token)
+      game       <- ok(svc.view(ana.gameId, ana.token))
+    yield
+      assertEquals(refused.void, Left(AppError.Domain(DomainError.NotHost)))
+      assert(!isCancelled(game), game.toString)
 
   test("a subscriber that never reads does not block scoring"):
     TestControl.executeEmbed:

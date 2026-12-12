@@ -39,6 +39,8 @@ object GameRoutes:
         case Right(b)  => service.join(b.joinCode, b.playerName).map(joined(Status.Ok))
     case req @ POST -> Root / "api" / "v1" / "games" / id / "start" =>
       member(req, id)((game, token) => service.start(game, token).map(snapshot))
+    case req @ POST -> Root / "api" / "v1" / "games" / id / "cancel" =>
+      member(req, id)((game, token) => service.cancel(game, token).map(snapshot))
     case req @ GET -> Root / "api" / "v1" / "games" / id =>
       member(req, id)((game, token) => service.view(game, token).map(snapshot))
     case req @ GET -> Root / "api" / "v1" / "games" / id / "result" =>
@@ -84,7 +86,7 @@ object GameRoutes:
             .withEntity(ResultText.render(game, s))(using EntityEncoder.stringEncoder[IO])
             .withContentType(headers.`Content-Type`(MediaType.text.plain, Charset.`UTF-8`))
         else Response[IO](Status.Ok).withEntity(ResultResponse.from(game, s))
-      case Right((_: Game.Lobby | _: Game.InProgress, _)) =>
+      case Right((_: Game.Lobby | _: Game.InProgress | _: Game.Cancelled, _)) =>
         ErrorMapping.toResponse(AppError.Domain(DomainError.GameNotFinished))
 
   /** True when the client asked for `text/plain` (or `text/*`); `*/*` and anything else get JSON. */
