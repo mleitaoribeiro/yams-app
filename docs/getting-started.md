@@ -114,7 +114,8 @@ sbt "~server/reStart"
 ```
 
 Configuration comes from the same environment variables as in Docker, with `YAMS_HTTP_HOST`
-(default `0.0.0.0`) also available:
+(default `0.0.0.0`) also available. `YAMS_STATIC_DIR` (unset by default) points at the built frontend
+(`frontend/dist`); the server then serves it, with `index.html` for any non-`/api` path:
 
 ```bash
 YAMS_HTTP_PORT=9090 sbt server/run

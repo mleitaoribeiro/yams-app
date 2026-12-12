@@ -3,11 +3,13 @@ package yams.server
 import yams.server.routes.Edge
 import yams.server.routes.GameRoutes
 import yams.server.routes.LiveRoutes
+import yams.server.routes.StaticRoutes
 
 import cats.effect.IO
 import cats.effect.IOApp
 import cats.effect.Resource
 import cats.syntax.all.*
+import org.http4s.HttpRoutes
 import org.http4s.ember.server.EmberServerBuilder
 import org.http4s.server.Server
 
@@ -37,7 +39,12 @@ object Main extends IOApp.Simple:
         .default[IO]
         .withHost(config.host)
         .withPort(config.port)
-        .withHttpWebSocketApp(ws => Edge(GameRoutes(service) <+> LiveRoutes(service, ws)))
+        .withHttpWebSocketApp(ws =>
+          Edge(
+            GameRoutes(service) <+> LiveRoutes(service, ws) <+>
+              config.staticDir.fold(HttpRoutes.empty[IO])(StaticRoutes(_))
+          )
+        )
         .build
       _ <- Resource.eval(log.info(s"Server started host=${config.host} port=${config.port}"))
     yield server

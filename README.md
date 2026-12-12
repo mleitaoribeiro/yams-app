@@ -83,6 +83,7 @@ Read from environment variables at startup. All are optional:
 | `YAMS_HTTP_PORT`         | `8080`    | Port to listen on                               |
 | `YAMS_GAME_IDLE_TIMEOUT` | `24h`     | A game nobody wrote to for this long is evicted |
 | `YAMS_EVICTION_INTERVAL` | `1h`      | How often idle games are looked for             |
+| `YAMS_STATIC_DIR`        | unset     | Directory of the built frontend to serve; unset serves only the API |
 
 Durations are a number and a unit, e.g. `90s`, `30m`, `24h`, and must be positive. The server refuses to
 start otherwise. Under Docker Compose, `YAMS_HTTP_PORT` is the published host port, and `JAVA_OPTS` passes

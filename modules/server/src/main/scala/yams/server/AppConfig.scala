@@ -2,6 +2,7 @@ package yams.server
 
 import cats.effect.IO
 import cats.syntax.all.*
+import fs2.io.file.Path
 
 import ciris.*
 import com.comcast.ip4s.*
@@ -14,8 +15,16 @@ import scala.concurrent.duration.*
  *   a game nobody wrote to for this long is evicted; positive
  * @param evictionEvery
  *   how often idle games are looked for; positive
+ * @param staticDir
+ *   directory of the built frontend to serve, or `None` to serve only the API
  */
-final case class AppConfig(host: Host, port: Port, idleTimeout: FiniteDuration, evictionEvery: FiniteDuration)
+final case class AppConfig(
+    host: Host,
+    port: Port,
+    idleTimeout: FiniteDuration,
+    evictionEvery: FiniteDuration,
+    staticDir: Option[Path],
+)
 
 object AppConfig:
 
@@ -32,8 +41,8 @@ object AppConfig:
     )
 
   /**
-   * `YAMS_HTTP_HOST`, `YAMS_HTTP_PORT`, `YAMS_GAME_IDLE_TIMEOUT`, `YAMS_EVICTION_INTERVAL` from the
-   * environment, with defaults.
+   * `YAMS_HTTP_HOST`, `YAMS_HTTP_PORT`, `YAMS_GAME_IDLE_TIMEOUT`, `YAMS_EVICTION_INTERVAL`, `YAMS_STATIC_DIR`
+   * from the environment, with defaults (no static directory).
    */
   val load: IO[AppConfig] = from(env(_)).load[IO]
 
@@ -44,5 +53,6 @@ object AppConfig:
       variable("YAMS_HTTP_PORT").as[Port].default(port"8080"),
       variable("YAMS_GAME_IDLE_TIMEOUT").as(using positiveDuration).default(24.hours),
       variable("YAMS_EVICTION_INTERVAL").as(using positiveDuration).default(1.hour),
+      variable("YAMS_STATIC_DIR").map(Path(_)).option,
     ).parMapN(AppConfig.apply)
 end AppConfig
