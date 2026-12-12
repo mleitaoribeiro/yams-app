@@ -1,0 +1,19 @@
+:root {
+  --felt: #0f3d2e;
+  --felt-2: #165140;
+  --paper: #f6efdf;
+  --paper-2: #ede3cc;
+  --ink: #2b2620;
+  --muted: #7a6f5f;
+  --rule: #dccfb2;
+  --gold: #e8b84a;
+  --gold-soft: #fbe9b7;
+  --red: #c0392b;
+  --red-soft: #f6d5cf;
+}
+
+body {
+  margin: 0;
+  background: var(--felt);
+  color: var(--paper);
+}
