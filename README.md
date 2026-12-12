@@ -48,7 +48,7 @@ Frontend: Node 26.14.0 · Vite · React · TypeScript · Vitest · oxlint.
 
 The phone web app lives in `frontend/` (Vite, React, TypeScript). It talks to the backend through the
 `/api` proxy, so start the backend first (`sbt server/run` or `docker compose up --build`). It needs
-Node.js, see [docs/getting-started.md](docs/getting-started.md#run-the-frontend).
+Node.js, see [docs/getting-started.md](docs/getting-started.md#4-run-the-frontend).
 
 ```bash
 cd frontend

@@ -208,16 +208,19 @@ curl -s $API/games/$GAME/result -H "X-Player-Token: $ANA_TOKEN" -H 'Accept: text
 
 The phone web app is in `frontend/`. It needs Node.js 26.14.0 and a running backend.
 
-1. Install Node. Download `node-v26.14.0-darwin-x64.tar.gz` (Intel Macs) or
-   `node-v26.14.0-darwin-arm64.tar.gz` (Apple silicon) and `SHASUMS256.txt` from
-   <https://nodejs.org/dist/v26.14.0/>. Check the archive against the checksum list, unpack it, and point
-   `~/.local/node` at the unpacked folder (use `arm64` instead of `x64` on Apple silicon):
+1. Install Node. Download the archive and `SHASUMS256.txt` from <https://nodejs.org/dist/v26.14.0/>,
+   check the archive against the checksum list, unpack it, and point `~/.local/node` at the unpacked
+   folder. Set `ARCH` to `x64` on Intel Macs or `arm64` on Apple silicon:
 
    ```bash
+   cd ~/Downloads
+   ARCH=x64
+   curl -O https://nodejs.org/dist/v26.14.0/node-v26.14.0-darwin-$ARCH.tar.gz
+   curl -O https://nodejs.org/dist/v26.14.0/SHASUMS256.txt
    shasum -a 256 -c SHASUMS256.txt --ignore-missing
    mkdir -p ~/.local
-   tar -xzf node-v26.14.0-darwin-x64.tar.gz -C ~/.local
-   ln -sfn ~/.local/node-v26.14.0-darwin-x64 ~/.local/node
+   tar -xzf node-v26.14.0-darwin-$ARCH.tar.gz -C ~/.local
+   ln -sfn ~/.local/node-v26.14.0-darwin-$ARCH ~/.local/node
    echo 'export PATH="$HOME/.local/node/bin:$PATH"' >> ~/.zshrc
    ```
 

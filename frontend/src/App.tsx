@@ -74,6 +74,7 @@ export default function App() {
     return (
       <>
         {state.live === 'down' && <ConnectionBanner />}
+        {errorText !== null && <Toast message={errorText} onDismiss={game.dismissError} />}
         <main className="screen" aria-busy="true">
           <h1 className="title">{t('app.title')}</h1>
           <p className="hint">{t('app.loading')}</p>
