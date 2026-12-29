@@ -111,6 +111,18 @@ class CorrectionSuite extends ScalaCheckSuite, GameFixtures:
         case _: Game.Finished => ()
         case other            => fail(s"expected Finished, got $other")
 
+  test("after two deletes on a finished game, the player who is not current can refill first"):
+    val done = playFull(started(3))
+    val one  = ok(done.correct(a.id, a.id, Category.Chance, 0, None))
+    assertEquals(one.currentPlayer, Some(a))
+    val two = ok(one.correct(a.id, b.id, Category.Ones, 0, None))
+    assertEquals(two.currentPlayer, Some(a))
+    val caughtUp = ok(two.score(b.id, b.id, Category.Ones, 3, Entry.CatchUp(Some(1))))
+    assertEquals(caughtUp.currentPlayer, Some(a))
+    play(caughtUp, (a, Category.Chance, 20)) match
+      case g: Game.Finished => assertEquals(g.currentPlayer, None)
+      case other            => fail(s"expected Finished, got $other")
+
   test("a correction in a lobby or a cancelled game is refused"):
     val lobby     = lobbyOf(2)
     val cancelled = ok(started(2).cancel(a.id))

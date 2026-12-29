@@ -65,7 +65,19 @@ final case class Play(players: Vector[Player], board: Board, moves: Vector[Move]
       last <- latest.toRight(DomainError.NothingToUndo)
       _    <- Either.cond(last.player == expected, (), DomainError.StaleTurn)
       _    <- revertible(last)
-    yield copy(board = last.before, moves = moves.dropRight(1))
+    yield backTo(last)
+
+  private[core] def rewind(by: PlayerId, to: Int, seen: Int): Either[DomainError, Play] =
+    for
+      _    <- member(by)
+      last <- latest.toRight(DomainError.NothingToUndo)
+      _    <- Either.cond(last.number == seen, (), DomainError.StaleTurn)
+      move <- moves.find(_.number == to).toRight(DomainError.StaleTurn)
+    yield backTo(move)
+
+  /** Reverts `move` and every later one. The players stay as they are now, so the turn is settled again. */
+  private def backTo(move: Move): Play =
+    copy(board = move.before.settle(players), moves = moves.takeWhile(_.number != move.number))
 
   private def member(p: PlayerId): Either[DomainError, Unit] =
     Either.cond(players.exists(_.id == p), (), DomainError.UnknownPlayer)

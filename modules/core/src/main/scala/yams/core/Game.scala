@@ -151,13 +151,24 @@ object Game:
 
     /**
      * Reverts the most recent move, on behalf of any player `by`; works on a finished game too, and can be
-     * repeated back to the start. `expected` is the player whose move the sender sees as the most recent, so
-     * an undo sent from a stale screen cannot revert a later move. Checks, in order: started
-     * (`GameNotStarted`), not cancelled (`GameCancelled`), `by` in the game (`UnknownPlayer`), something to
-     * undo (`NothingToUndo`), the move is `expected`'s and not a correction (`StaleTurn`).
+     * repeated back to the start. It is a [[rewind]] of one move, kept for older apps. `expected` is the
+     * player whose move the sender sees as the most recent, so an undo sent from a stale screen cannot revert
+     * a later move. Checks, in order: started (`GameNotStarted`), not cancelled (`GameCancelled`), `by` in
+     * the game (`UnknownPlayer`), something to undo (`NothingToUndo`), the move is `expected`'s and not a
+     * correction (`StaleTurn`).
      */
     def undo(by: PlayerId, expected: PlayerId): Either[DomainError, Game] =
       revise(_.undo(by, expected))
+
+    /**
+     * Reverts the move numbered `to` and every move after it, on behalf of any player `by`; works on a
+     * finished game too, which stays finished only if every sheet is still complete. `latest` is the number
+     * of the most recent move the sender sees. Checks, in order: started (`GameNotStarted`), not cancelled
+     * (`GameCancelled`), `by` in the game (`UnknownPlayer`), something to undo (`NothingToUndo`), `latest`
+     * still the most recent and `to` still in the history (`StaleTurn`).
+     */
+    def rewind(by: PlayerId, to: Int, latest: Int): Either[DomainError, Game] =
+      revise(_.rewind(by, to, latest))
 
     /**
      * Final standings, best first; `GameNotFinished` unless the game is `Finished`, `GameCancelled` if

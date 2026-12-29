@@ -113,6 +113,11 @@ class UndoSuite extends FunSuite, GameFixtures:
     assertEquals(afterB.undo(a.id, a.id), Left(DomainError.StaleTurn))
     assertEquals(sheetOf(afterB, b).get(Category.Fives).map(_.value), Some(15))
 
+  test("the old undo refuses to revert a correction with StaleTurn"):
+    val scored    = ok(started(2).score(a.id, a.id, Category.Sixes, 18))
+    val corrected = ok(scored.correct(a.id, a.id, Category.Sixes, seen = 18, points = Some(12)))
+    assertEquals(corrected.undo(a.id, a.id), Left(DomainError.StaleTurn))
+
   test("StaleTurn is checked after UnknownPlayer and NothingToUndo"):
     assertEquals(started(2).undo(a.id, b.id), Left(DomainError.NothingToUndo))
     val after = ok(started(2).score(a.id, a.id, Category.Sixes, 18))
