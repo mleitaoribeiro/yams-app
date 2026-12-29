@@ -10,7 +10,7 @@ interface Props {
   dialog: GameDialog | null
   view: GameView
   actions: GameActions
-  onClose(): void
+  onClose(dialog: GameDialog): void
 }
 
 /** The bottom sheet for the open dialog, sending its command through `actions`. */
@@ -21,11 +21,12 @@ export function GameSheet({ dialog, view, actions, onClose }: Props) {
   const sheet = view.sheets.find((s) => s.playerId === playerId)
   if (player === undefined || sheet === undefined) return null
 
+  const close = () => onClose(dialog)
   // The sheet closes whether the command succeeded or not; failures reach the user via the screen's error.
   const run = (command: Promise<void>) => {
-    command.catch(() => undefined).finally(onClose)
+    command.catch(() => undefined).finally(close)
   }
-  const common = { playerName: player.name, pending: actions.pending, onClose }
+  const common = { playerName: player.name, pending: actions.pending, onClose: close }
 
   switch (dialog.kind) {
     case 'entry': {

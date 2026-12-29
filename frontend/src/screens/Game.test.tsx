@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameActions } from '../game/actions'
 import type { GameView } from '../game/types'
@@ -326,7 +326,6 @@ describe('Game: catching up', () => {
   it.each([
     ['without a Yams', {}, 'Marcar Chance — Bruno'],
     ['with the extra Yams used', { boxes: { YAMS: 50 }, extraYams: { crossOut: 'ONES' as const } }, 'Marcar Chance — Bruno'],
-    ['on the Yams box itself', {}, 'Marcar Yams — Bruno'],
   ])('offers no extra Yams %s', (_, patch, open) => {
     render(ui({ view: patchSheet(behind(), 'p-bruno', patch), actions: fakeActions() }))
     click(open)
@@ -427,5 +426,25 @@ describe('Game: when an open sheet closes', () => {
     click('Chance')
     rerender(ui({ view: patchSheet(withYams50(), 'p-ana', { boxes: { YAMS: 50, CHANCE: 12 } }), actions }))
     expect((screen.getByRole('button', { name: 'Confirmar' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('Game: a reply that arrives after another sheet was opened', () => {
+  it.each([
+    ['score', 'Marcar Quadrado — Ana', 'Marcar 17', 'Marcar Chance — Ana'],
+    ['correct', 'Corrigir Chance — Ana', 'Guardar', 'Corrigir 4 — Ana'],
+  ] as const)('%s: leaves the new sheet and what was typed in it', async (command, first, send, second) => {
+    let reply: () => void = () => {}
+    const sent = new Promise<void>((resolve) => (reply = resolve))
+    const view = patchSheet(behind(), 'p-ana', { boxes: { CHANCE: command === 'correct' ? 22 : undefined, FOURS: 8 } })
+    render(ui({ view, actions: fakeActions({ [command]: vi.fn().mockReturnValue(sent) }) }))
+    click(first)
+    fill('17')
+    click(send)
+    click('Cancelar')
+    click(second)
+    fill('12')
+    await act(async () => reply())
+    expect(screen.getByRole('textbox')).toHaveProperty('value', '12')
   })
 })

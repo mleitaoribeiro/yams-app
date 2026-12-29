@@ -58,6 +58,7 @@ export function useGameDialog(view: GameView) {
   return {
     dialog: opened === null || stale ? null : opened.dialog,
     open: (dialog: GameDialog | null) => setOpened(dialog === null ? null : { dialog, key: keyOf(view, dialog) }),
-    close: () => setOpened(null),
+    /** Closes `dialog` only: a late reply to its command must not close a sheet opened since. */
+    close: (dialog: GameDialog) => setOpened((o) => (o?.dialog === dialog ? null : o)),
   }
 }

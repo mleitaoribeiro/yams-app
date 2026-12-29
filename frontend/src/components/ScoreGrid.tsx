@@ -1,5 +1,6 @@
 // The plan exports `lastActionText` beside the grid component, so the fast-refresh rule is off.
 /* oxlint-disable react/only-export-components */
+import { useId } from 'react'
 import { bonusState } from '../game/rules'
 import { CATEGORIES, UPPER, type Category, type GameView, type Player, type SheetView } from '../game/types'
 import { useT } from '../i18n/I18n'
@@ -42,6 +43,7 @@ function bonusText(sheet: SheetView, dash: string): string {
 export function ScoreGrid({ view, me, onPick, onCorrect }: Props) {
   const { t, categoryName } = useT()
   const dash = t('game.pending')
+  const gridId = useId()
   const last = view.lastAction
   const lastKey = last ? (last.type === 'SCORED' ? last.category : last.crossOut) : null
 
@@ -68,14 +70,17 @@ export function ScoreGrid({ view, me, onPick, onCorrect }: Props) {
     const names = { category: categoryName(category), name: player.name }
     if (value !== undefined) {
       if (!onCorrect) return value
+      // The label names the action and hides the content, so the score is read as the description.
+      const valueId = `${gridId}-${player.id}-${category}`
       return (
         <button
           type="button"
           className="filled"
           aria-label={t('game.correctLabel', names)}
+          aria-describedby={valueId}
           onClick={() => onCorrect(player.id, category)}
         >
-          {value}
+          <span id={valueId}>{value}</span>
         </button>
       )
     }

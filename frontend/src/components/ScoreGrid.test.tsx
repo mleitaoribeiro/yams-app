@@ -9,11 +9,14 @@ beforeEach(() => {
   localStorage.setItem('yams.lang', 'pt')
 })
 
-function renderGrid(view: GameView, props: {
+function renderGrid(
+  view: GameView,
+  props: {
     me?: string
     onPick?: (playerId: string, c: Category) => void
     onCorrect?: (playerId: string, c: Category) => void
-  } = {},) {
+  } = {},
+) {
   return render(
     <I18nProvider>
       <ScoreGrid view={view} {...props} />
@@ -82,6 +85,16 @@ describe('ScoreGrid', () => {
       ['p-bruno', 'CHANCE'],
     ])
     expect(screen.getAllByRole('button')).toHaveLength(2)
+  })
+
+  // The label replaces the button's content as its name, so the score has to reach screen readers as well.
+  it('describes each filled box with its score', () => {
+    const view = patchSheet(patchSheet(inProgressView(), 'p-ana', { boxes: { CHANCE: 22 } }), 'p-bruno', {
+      boxes: { CHANCE: 0 },
+    })
+    renderGrid(view, { onCorrect: vi.fn() })
+    expect(screen.getByRole('button', { name: 'Corrigir Chance — Ana' })).toHaveAccessibleDescription('22')
+    expect(screen.getByRole('button', { name: 'Corrigir Chance — Bruno' })).toHaveAccessibleDescription('0')
   })
 
   it('marks the current player column as turn', () => {
