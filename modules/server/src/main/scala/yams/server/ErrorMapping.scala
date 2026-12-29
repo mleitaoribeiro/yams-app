@@ -59,4 +59,10 @@ object ErrorMapping:
     case DomainError.UnknownPlayer        => reply(Status.Unauthorized, "UNKNOWN_PLAYER")
     case DomainError.NothingToUndo        => reply(Status.Conflict, "NOTHING_TO_UNDO")
     case DomainError.StalePlayers         => reply(Status.Conflict, "STALE_PLAYERS")
+    case DomainError.CorrectionNotAllowed(category) =>
+      reply(
+        Status.UnprocessableContent,
+        "CORRECTION_NOT_ALLOWED",
+        Json.obj("category" -> Codecs.categoryJson(category)),
+      )
 end ErrorMapping

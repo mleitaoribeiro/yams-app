@@ -33,6 +33,25 @@ final case class ScoreSheet private (boxes: Map[Category, Points], extraYams: Op
       DomainError.ExtraYamsNotAllowed,
     )
 
+  /**
+   * Replaces the points of the filled box `c`, or empties it when `points` is `None`; fails with
+   * `CorrectionNotAllowed` when [[correctable]] does.
+   */
+  def correct(c: Category, points: Option[Points]): Either[DomainError, ScoreSheet] =
+    correctable(c, deleting = points.isEmpty).map: _ =>
+      points match
+        case Some(p) => copy(boxes = boxes.updated(c, p))
+        // Emptying the box the extra Yams crossed out takes the extra Yams back.
+        case None => copy(boxes = boxes.removed(c), extraYams = extraYams.filterNot(_ == c))
+
+  /**
+   * Whether the box `c` may be changed: it must be filled; the box an extra Yams crossed out can only be
+   * emptied; and the Yams box cannot change while there is an extra Yams, which depends on it.
+   */
+  private[core] def correctable(c: Category, deleting: Boolean): Either[DomainError, Unit] =
+    val heldByExtraYams = extraYams.exists(crossOut => c == Category.Yams || (c == crossOut && !deleting))
+    Either.cond(boxes.contains(c) && !heldByExtraYams, (), DomainError.CorrectionNotAllowed(c))
+
   /** Sum of the upper section, bonus excluded. */
   def upperTotal: Int = sectionTotal(Category.upper)
 

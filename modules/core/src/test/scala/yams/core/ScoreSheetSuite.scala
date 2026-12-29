@@ -90,6 +90,24 @@ class ScoreSheetSuite extends ScalaCheckSuite:
     assert(!almost.isComplete)
     assert(almost.applyExtraYams(Category.Chance).exists(_.isComplete))
 
+  test("correct replaces or empties a filled box"):
+    val sheet = filled(Category.Fours -> 8, Category.Chance -> 20)
+    assertEquals(
+      sheet.correct(Category.Fours, Some(pts(Category.Fours, 12))),
+      Right(filled(Category.Fours -> 12, Category.Chance -> 20)),
+    )
+    assertEquals(sheet.correct(Category.Fours, None), Right(filled(Category.Chance -> 20)))
+
+  test("correct refuses an empty box with CorrectionNotAllowed(c)"):
+    val refused = Left(DomainError.CorrectionNotAllowed(Category.Fours))
+    assertEquals(ScoreSheet.empty.correct(Category.Fours, None), refused)
+    assertEquals(ScoreSheet.empty.correct(Category.Fours, Some(pts(Category.Fours, 4))), refused)
+
+  test("correct leaves the other boxes of a sheet with an extra Yams open to change"):
+    val sheet = filled(Category.Yams -> 50, Category.Fours -> 8).applyExtraYams(Category.Chance)
+    val after = sheet.flatMap(_.correct(Category.Fours, None))
+    assertEquals(after.map(s => (s.extraYams, s.total)), Right((Some(Category.Chance), 100)))
+
   private val genSheet: Gen[ScoreSheet] =
     for
       cats    <- Gen.someOf(Category.values.toList)

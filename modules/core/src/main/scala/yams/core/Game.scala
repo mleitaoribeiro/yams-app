@@ -132,17 +132,32 @@ object Game:
       act(_.extraYams(by, forPlayer, crossOut, as))
 
     /**
+     * Replaces the points in a filled box of `player`'s sheet, or empties it when `points` is `None`, on
+     * behalf of any player `by`; works on a finished game too, which a deletion reopens. `seen` is the value
+     * the sender sees in the box, so a correction sent from a stale screen changes nothing. Checks, in order:
+     * started (`GameNotStarted`), not cancelled (`GameCancelled`), `by` in the game (`UnknownPlayer`),
+     * `player` in the game (`StalePlayers`), the box holds `seen` (`StaleTurn`), the box may be changed
+     * (`CorrectionNotAllowed`), points valid (`InvalidPoints`). The turn does not change, except on a
+     * finished game reopened on another player's sheet, where it becomes theirs.
+     */
+    def correct(
+        by: PlayerId,
+        player: PlayerId,
+        category: Category,
+        seen: Int,
+        points: Option[Int],
+    ): Either[DomainError, Game] =
+      revise(_.correct(by, player, category, seen, points))
+
+    /**
      * Reverts the most recent move, on behalf of any player `by`; works on a finished game too, and can be
      * repeated back to the start. `expected` is the player whose move the sender sees as the most recent, so
      * an undo sent from a stale screen cannot revert a later move. Checks, in order: started
      * (`GameNotStarted`), not cancelled (`GameCancelled`), `by` in the game (`UnknownPlayer`), something to
-     * undo (`NothingToUndo`), the move is `expected`'s (`StaleTurn`).
+     * undo (`NothingToUndo`), the move is `expected`'s and not a correction (`StaleTurn`).
      */
-    def undo(by: PlayerId, expected: PlayerId): Either[DomainError, Game] = game match
-      case _: Lobby      => Left(DomainError.GameNotStarted)
-      case g: InProgress => g.play.undo(by, expected).map(settled(g.id, g.joinCode, g.hostId, _))
-      case g: Finished   => g.play.undo(by, expected).map(settled(g.id, g.joinCode, g.hostId, _))
-      case _: Cancelled  => Left(DomainError.GameCancelled)
+    def undo(by: PlayerId, expected: PlayerId): Either[DomainError, Game] =
+      revise(_.undo(by, expected))
 
     /**
      * Final standings, best first; `GameNotFinished` unless the game is `Finished`, `GameCancelled` if
@@ -168,6 +183,13 @@ object Game:
         _ <- Either.cond(players.exists(_.id == by), (), DomainError.UnknownPlayer)
         _ <- Either.cond(by == hostId, (), DomainError.NotHost)
       yield Cancelled(id, joinCode, hostId, players)
+
+    /** A change to what was already played, allowed on a finished game too. */
+    private def revise(change: Play => Either[DomainError, Play]): Either[DomainError, Game] = game match
+      case _: Lobby      => Left(DomainError.GameNotStarted)
+      case g: InProgress => change(g.play).map(settled(g.id, g.joinCode, g.hostId, _))
+      case g: Finished   => change(g.play).map(settled(g.id, g.joinCode, g.hostId, _))
+      case _: Cancelled  => Left(DomainError.GameCancelled)
 
     private def act(move: Play => Either[DomainError, Play]): Either[DomainError, Game] = game match
       case _: Lobby      => Left(DomainError.GameNotStarted)

@@ -7,3 +7,6 @@ enum Action:
 
   /** A second Yams, with the box it crossed out. */
   case ExtraYams(crossOut: Category)
+
+  /** A filled box replaced or, when `after` is `None`, emptied. */
+  case Corrected(category: Category, before: Points, after: Option[Points])

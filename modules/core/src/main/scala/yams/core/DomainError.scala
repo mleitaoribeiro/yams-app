@@ -19,3 +19,4 @@ enum DomainError:
   case NothingToUndo
   case GameCancelled
   case StalePlayers
+  case CorrectionNotAllowed(category: Category)

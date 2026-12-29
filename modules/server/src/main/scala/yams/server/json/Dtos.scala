@@ -47,7 +47,7 @@ final case class SheetView(
     total: Int,
 )
 
-/** The most recent action; only the fields of its `type` are present. */
+/** The most recent score or extra Yams; only the fields of its `type` are present. */
 final case class LastActionView(
     `type`: String,
     playerId: UUID,
@@ -87,7 +87,7 @@ object GameView:
       players = game.players.toList.map(p => PlayerView(p.id.value, p.name.value)),
       currentPlayerId = game.currentPlayer.map(_.id.value),
       sheets = game.play.toList.flatMap(sheetViews),
-      lastAction = game.play.flatMap(_.latest).map(lastView),
+      lastAction = game.play.flatMap(_.latest).flatMap(lastView),
     )
 
   private def sheetViews(play: Play): List[SheetView] =
@@ -104,19 +104,25 @@ object GameView:
       total = sheet.total,
     )
 
-  private def lastView(last: Move): LastActionView =
+  /** `None` for a correction, which apps that read `lastAction` cannot describe. */
+  private def lastView(last: Move): Option[LastActionView] =
     last.action match
       case Action.Scored(category, points) =>
-        LastActionView(
-          "SCORED",
-          last.player.value,
-          last.enteredBy.value,
-          Some(category),
-          Some(points.value),
-          None,
+        Some(
+          LastActionView(
+            "SCORED",
+            last.player.value,
+            last.enteredBy.value,
+            Some(category),
+            Some(points.value),
+            None,
+          )
         )
       case Action.ExtraYams(crossOut) =>
-        LastActionView("EXTRA_YAMS", last.player.value, last.enteredBy.value, None, None, Some(crossOut))
+        Some(
+          LastActionView("EXTRA_YAMS", last.player.value, last.enteredBy.value, None, None, Some(crossOut))
+        )
+      case _: Action.Corrected => None
 end GameView
 
 /** One line of the final ranking; tied players share a `place`. */
