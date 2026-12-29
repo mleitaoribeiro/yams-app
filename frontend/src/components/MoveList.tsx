@@ -60,7 +60,7 @@ function MoveSheet({ view, latest, pending, onUndo, onClose }: SheetProps) {
   const titleId = useId()
   // The oldest move to undo.
   const [to, setTo] = useState(latest)
-  const newestFirst = view.moves.toReversed()
+  const newestFirst = [...view.moves].reverse()
   const count = newestFirst.filter((move) => move.number >= to).length
 
   useEscape(onClose)

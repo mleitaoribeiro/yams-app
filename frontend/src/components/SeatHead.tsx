@@ -8,6 +8,8 @@ export interface Seating {
   onName(playerId: string): void
   onRemove(playerId: string): void
   onAdd(): void
+  /** Names the ＋ button. */
+  addLabel: string
 }
 
 interface Props {

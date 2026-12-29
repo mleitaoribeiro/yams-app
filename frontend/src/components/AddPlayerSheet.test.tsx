@@ -6,7 +6,7 @@ import { AddPlayerSheet } from './AddPlayerSheet'
 beforeEach(() => localStorage.setItem('yams.lang', 'pt'))
 
 function setup(taken = ['Ana', 'Bruno']) {
-  const props = { taken, pending: false, onAdd: vi.fn(), onClose: vi.fn() }
+  const props = { title: 'Juntar jogador', taken, pending: false, onAdd: vi.fn(), onClose: vi.fn() }
   const ui = (change: Partial<typeof props> = {}) => (
     <I18nProvider>
       <AddPlayerSheet {...props} {...change} />

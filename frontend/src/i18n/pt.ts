@@ -50,6 +50,7 @@ export const pt = {
   'seat.left': 'Mover {name} para a esquerda',
   'seat.right': 'Mover {name} para a direita',
   'player.add': 'Juntar jogador sem telemóvel',
+  'player.addOffline': 'Juntar jogador',
   'player.addShort': 'Juntar',
   'player.noPhone': '(sem telemóvel)',
   'player.removeConfirm': 'Remover {name} do jogo?',

@@ -8,11 +8,17 @@ export function useWakeLock(active: boolean): void {
     if (!active || wakeLock === undefined) return
     let mounted = true
     let asking = false
+    // The page became visible during a request, which may have failed because it was hidden.
+    let missed = false
     let lock: WakeLockSentinel | undefined
 
     const ask = async () => {
       const holds = lock !== undefined && !lock.released
-      if (asking || holds || document.visibilityState !== 'visible') return
+      if (!mounted || holds || document.visibilityState !== 'visible') return
+      if (asking) {
+        missed = true
+        return
+      }
       asking = true
       try {
         const granted = await wakeLock.request('screen')
@@ -23,6 +29,10 @@ export function useWakeLock(active: boolean): void {
         // Refused (battery saver, say). Asked again only when the page next becomes visible.
       } finally {
         asking = false
+      }
+      if (missed) {
+        missed = false
+        void ask()
       }
     }
     // The phone releases the lock whenever the page is hidden.

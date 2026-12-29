@@ -154,7 +154,7 @@ export function ScoreGrid({ view, me, onPick, onCorrect, seating }: Props) {
                   type="button"
                   className="add"
                   disabled={seating.disabled}
-                  aria-label={t('player.add')}
+                  aria-label={seating.addLabel}
                   onClick={seating.onAdd}
                 >
                   {t('game.add')}

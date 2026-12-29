@@ -473,3 +473,17 @@ test('offline: deleting a box of a finished game reopens it, and refilling it fi
   await userEvent.click(screen.getByRole('button', { name: 'Marcar 22' }))
   expect(await screen.findByRole('heading', { name: 'Resultado' })).toBeInTheDocument()
 })
+
+test.each([
+  ['pt', 'Jogar neste telemóvel', 'Nome do jogador', 'Adicionar', 'Começar', 'Juntar jogador'],
+  ['en', 'Play on this phone', 'Player name', 'Add', 'Start', 'Add a player'],
+])('offline: adding a player during the game does not mention phones (%s)', async (lang, title, name, add, start, label) => {
+  localStorage.setItem('yams.lang', lang)
+  renderApp()
+  await userEvent.click(screen.getByRole('button', { name: title }))
+  await userEvent.type(screen.getByLabelText(name), 'Ana')
+  await userEvent.click(screen.getByRole('button', { name: add }))
+  await userEvent.click(screen.getByRole('button', { name: start }))
+  await userEvent.click(screen.getByRole('button', { name: label }))
+  expect(screen.getByRole('dialog', { name: label })).toBeInTheDocument()
+})

@@ -129,6 +129,7 @@ export default function App() {
       <Game
         view={offline.view}
         actions={offline.actions}
+        onePhone
         error={offlineError}
         onDismissError={offline.dismissError}
         onExit={() => setOfflineScreen(null)}

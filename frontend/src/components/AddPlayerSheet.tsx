@@ -4,14 +4,15 @@ import { AddPlayerForm } from './AddPlayerForm'
 import { useEscape } from './useEscape'
 
 interface Props {
+  title: string
   taken: string[]
   pending: boolean
   onAdd(name: string): void
   onClose(): void
 }
 
-/** Bottom sheet to add a player without a phone; it closes once they are in the game. */
-export function AddPlayerSheet({ taken, pending, onAdd, onClose }: Props) {
+/** Bottom sheet to add a player by name; it closes once they are in the game. */
+export function AddPlayerSheet({ title, taken, pending, onAdd, onClose }: Props) {
   const { t } = useT()
   const titleId = useId()
 
@@ -28,7 +29,7 @@ export function AddPlayerSheet({ taken, pending, onAdd, onClose }: Props) {
       >
         <div className="sheet-grab" aria-hidden="true" />
         <h2 id={titleId} className="sheet-title">
-          {t('player.add')}
+          {title}
         </h2>
         <AddPlayerForm taken={taken} pending={pending} onAdd={onAdd} onAdded={onClose}>
           <div className="sheet-actions">

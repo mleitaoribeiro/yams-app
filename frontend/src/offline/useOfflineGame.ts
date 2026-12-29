@@ -90,7 +90,7 @@ export function useOfflineGame(): OfflineGame {
         apply((g) => extraYamsLocal(g, entry, crossOut), crossOut),
       correct: (playerId: string, category: Category, seen: number, points: number | null) =>
         apply((g) => correctLocal(g, playerId, category, seen, points), category),
-      rewind: (to: number, latest: number) => apply((g) => rewindLocal(g, to, latest)),
+      rewind: (to: number, seen: number) => apply((g) => rewindLocal(g, to, seen)),
       reorder: (playerIds: string[], seen: string[]) => apply((g) => reorderLocal(g, playerIds, seen)),
       addPlayer: (name: string) => apply((g) => addPlayerLocal(g, name)),
       removePlayer: (playerId: string) => apply((g) => removePlayerLocal(g, playerId)),

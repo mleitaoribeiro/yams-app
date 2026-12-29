@@ -15,6 +15,8 @@ interface Props {
   dialog: GameDialog | null
   view: GameView
   actions: GameActions
+  /** Titles the sheet that adds a player; not needed where nobody can be added. */
+  addLabel?: string
   onClose(dialog: GameDialog): void
 }
 
@@ -40,7 +42,7 @@ export function GameSheet({ dialog, ...rest }: Props) {
   }
 }
 
-function TableSheet({ dialog, view, actions, onClose }: SheetProps<TableDialog>) {
+function TableSheet({ dialog, view, actions, addLabel, onClose }: SheetProps<TableDialog>) {
   const { t } = useT()
   const close = () => onClose(dialog)
   switch (dialog.kind) {
@@ -74,6 +76,7 @@ function TableSheet({ dialog, view, actions, onClose }: SheetProps<TableDialog>)
       // Not closed by the reply: a refused name stays in the sheet.
       return (
         <AddPlayerSheet
+          title={addLabel ?? t('player.add')}
           taken={view.players.map((p) => p.name)}
           pending={actions.pending}
           onAdd={(name) => void actions.addPlayer(name).catch(() => undefined)}

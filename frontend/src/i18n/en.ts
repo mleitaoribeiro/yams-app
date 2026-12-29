@@ -52,6 +52,7 @@ export const en: Messages = {
   'seat.left': 'Move {name} left',
   'seat.right': 'Move {name} right',
   'player.add': 'Add a player without a phone',
+  'player.addOffline': 'Add a player',
   'player.addShort': 'Add',
   'player.noPhone': '(no phone)',
   'player.removeConfirm': 'Remove {name} from the game?',

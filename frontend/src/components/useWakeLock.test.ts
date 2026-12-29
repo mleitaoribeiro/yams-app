@@ -116,6 +116,39 @@ describe('useWakeLock', () => {
     expect(request).toHaveBeenCalledTimes(1)
   })
 
+  it.each(['released by the phone', 'refused'])(
+    'asks once more when the page came back during a request that ends up %s',
+    async (end) => {
+      const settle: (() => void)[] = []
+      const request = vi.fn(
+        () =>
+          new Promise((resolve, reject) => {
+            settle.push(() => (end === 'refused' ? reject(new Error('hidden')) : resolve({ ...fakeLock(), released: true })))
+          }),
+      )
+      install(request)
+      await mount()
+      await setVisibility('hidden')
+      await setVisibility('visible')
+      expect(request).toHaveBeenCalledTimes(1)
+      await act(async () => settle[0]!())
+      expect(request).toHaveBeenCalledTimes(2)
+      await act(async () => settle[1]!())
+      expect(request).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  it('does not ask once more after unmount', async () => {
+    let refuse: () => void = () => {}
+    const request = vi.fn(() => new Promise((_, reject) => (refuse = () => reject(new Error('hidden')))))
+    install(request)
+    const hook = await mount()
+    await setVisibility('visible')
+    hook.unmount()
+    await act(async () => refuse())
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+
   it('leaks no lock when StrictMode mounts twice', async () => {
     const { held } = fakeWakeLock()
     const hook = await mount(true, true)

@@ -25,6 +25,8 @@ interface Props {
   /** An already translated error message from the parent. */
   error?: string | null
   onDismissError?(): void
+  /** Offline only: everyone plays on this phone, so adding a player does not mention phones. */
+  onePhone?: boolean
   /** Offline only: back to Home (the saved game stays). */
   onExit?(): void
   /** Online only: back to Home without leaving the game. */
@@ -39,7 +41,8 @@ const layoutStyle = { '--grid-offset': '13rem' } as CSSProperties
 const hostLayoutStyle = { '--grid-offset': '16rem' } as CSSProperties
 
 /** The game in progress: header, grid, bottom bar and the sheets opened from them. */
-export function Game({ view, actions, me, code, live, error, onDismissError, onExit, onLeave, onCancel }: Props) {
+export function Game(props: Props) {
+  const { view, actions, me, code, live, error, onePhone = false, onDismissError, onExit, onLeave, onCancel } = props
   const { t } = useT()
   const { dialog, open, close } = useGameDialog(view)
   useWakeLock(view.status === 'IN_PROGRESS')
@@ -56,12 +59,14 @@ export function Game({ view, actions, me, code, live, error, onDismissError, onE
   const last = view.moves.at(-1)
 
   const ids = view.players.map((p) => p.id)
+  const addLabel = t(onePhone ? 'player.addOffline' : 'player.add')
   const seating: Seating = {
     disabled: actions.pending,
     onMove: (playerId, by) => void actions.reorder(step(ids, playerId, by), ids).catch(() => undefined),
     onName: (playerId) => open({ kind: 'seat', playerId }),
     onRemove: (playerId) => open({ kind: 'remove', playerId }),
     onAdd: () => open({ kind: 'add' }),
+    addLabel,
   }
 
   return (
@@ -105,7 +110,7 @@ export function Game({ view, actions, me, code, live, error, onDismissError, onE
       {onCancel && (
         <CancelGame className="game-cancel" disabled={actions.pending} onCancel={onCancel} />
       )}
-      <GameSheet dialog={dialog} view={view} actions={actions} onClose={close} />
+      <GameSheet dialog={dialog} view={view} actions={actions} addLabel={addLabel} onClose={close} />
     </main>
   )
 }
