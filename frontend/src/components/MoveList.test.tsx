@@ -63,6 +63,15 @@ describe('MoveList', () => {
     expect(actions.rewind).toHaveBeenCalledWith(3, 5)
   })
 
+  it('counts the moves, not the gap between their numbers', () => {
+    const numbered = moves(7).filter((move) => [1, 2, 6, 7].includes(move.number))
+    const { actions } = setup(inProgressView({ moves: numbered }))
+    openList()
+    fireEvent.click(rows()[2]!)
+    fireEvent.click(confirm('Anular 3 jogadas'))
+    expect(actions.rewind).toHaveBeenCalledWith(2, 7)
+  })
+
   it.each([
     ['a move is made', moves(6)],
     ['moves are undone', moves(4)],

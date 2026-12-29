@@ -39,6 +39,19 @@ const openEntry = () => {
 }
 
 describe('Game', () => {
+  it.each([
+    ['IN_PROGRESS', 1],
+    ['FINISHED', 0],
+  ] as const)('keeps the screen on only while the game is running: %s', async (status, times) => {
+    const request = vi.fn().mockResolvedValue({ released: false, release: vi.fn() })
+    Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true })
+    await act(async () => {
+      render(ui({ view: inProgressView({ status }), actions: fakeActions() }))
+    })
+    expect(request).toHaveBeenCalledTimes(times)
+    Reflect.deleteProperty(navigator, 'wakeLock')
+  })
+
   it('lets an online player leave the game', () => {
     const onLeave = vi.fn()
     render(ui({ view: inProgressView(), actions: fakeActions(), me: 'p-bruno', code: 'K7Q2MX', onLeave }))

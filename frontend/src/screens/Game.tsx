@@ -8,6 +8,7 @@ import { ScoreGrid } from '../components/ScoreGrid'
 import type { Seating } from '../components/SeatHead'
 import { Toast } from '../components/Toast'
 import { correctDialog, entryDialog, extraDialog, useGameDialog } from '../components/useGameDialog'
+import { useWakeLock } from '../components/useWakeLock'
 import type { GameActions } from '../game/actions'
 import { moveText } from '../game/moves'
 import { canExtraYams } from '../game/rules'
@@ -41,6 +42,7 @@ const hostLayoutStyle = { '--grid-offset': '16rem' } as CSSProperties
 export function Game({ view, actions, me, code, live, error, onDismissError, onExit, onLeave, onCancel }: Props) {
   const { t } = useT()
   const { dialog, open, close } = useGameDialog(view)
+  useWakeLock(view.status === 'IN_PROGRESS')
 
   const current = view.players.find((p) => p.id === view.currentPlayerId)
   const currentSheet = view.sheets.find((s) => s.playerId === view.currentPlayerId)
