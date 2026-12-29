@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { moveAfter, step } from '../game/seats'
 import { useT } from '../i18n/I18n'
+import { Arrow } from './Arrow'
 import { SeatSheet } from './SeatSheet'
 
 interface Props {
@@ -43,7 +44,7 @@ export function PlayerList({ players, disabled, onReorder, onRemove }: Props) {
               aria-label={t('setup.up', { name })}
               onClick={() => onReorder(step(ids, id, -1))}
             >
-              ↑
+              <Arrow to="up" />
             </button>
             <button
               type="button"
@@ -52,7 +53,7 @@ export function PlayerList({ players, disabled, onReorder, onRemove }: Props) {
               aria-label={t('setup.down', { name })}
               onClick={() => onReorder(step(ids, id, 1))}
             >
-              ↓
+              <Arrow to="down" />
             </button>
             {removable && (
               <button

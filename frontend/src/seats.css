@@ -1,5 +1,18 @@
 /* Moving, adding and removing players. Colours come from theme.css. */
 
+/* The arrows that move a player: one drawing, so every direction has the same size. */
+.arrow {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* The name of a player, tapped to move them. */
 .name-btn {
   min-height: 44px;

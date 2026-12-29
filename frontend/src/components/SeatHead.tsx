@@ -1,4 +1,5 @@
 import { useT } from '../i18n/I18n'
+import { Arrow } from './Arrow'
 
 /** What the header of a game in progress can do with the players. */
 export interface Seating {
@@ -44,7 +45,7 @@ export function SeatHead({ playerId, name, label, first, last, removable, seatin
           aria-label={t('seat.left', { name })}
           onClick={() => seating.onMove(playerId, -1)}
         >
-          ←
+          <Arrow to="left" />
         </button>
         {removable && (
           <button
@@ -62,7 +63,7 @@ export function SeatHead({ playerId, name, label, first, last, removable, seatin
           aria-label={t('seat.right', { name })}
           onClick={() => seating.onMove(playerId, 1)}
         >
-          →
+          <Arrow to="right" />
         </button>
       </span>
     </>
