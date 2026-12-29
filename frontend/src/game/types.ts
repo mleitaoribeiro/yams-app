@@ -77,10 +77,6 @@ export interface Entry {
   seen: number
 }
 
-export type LastAction =
-  | { type: 'SCORED'; playerId: string; enteredBy: string; category: Category; points: number }
-  | { type: 'EXTRA_YAMS'; playerId: string; enteredBy: string; crossOut: Category }
-
 /** The backend's full game snapshot. */
 export interface GameView {
   id: string
@@ -90,8 +86,6 @@ export interface GameView {
   players: Player[]
   currentPlayerId?: string | null
   sheets: SheetView[]
-  /** The latest move when it is a score or an extra Yams; null when it is a correction. */
-  lastAction?: LastAction | null
   /** Null until the game starts, and once it is cancelled. */
   round: number | null
   /** Every move not undone, oldest first. */

@@ -70,18 +70,23 @@ function boxKey(view: GameView, dialog: BoxDialog): string {
   return `${awaited}/${target}`
 }
 
-/** The open sheet of a score screen; it closes by itself once what it was opened for changes. */
-export function useGameDialog(view: GameView) {
-  const [opened, setOpened] = useState<{ dialog: GameDialog; key: string } | null>(null)
-  const stale = opened !== null && keyOf(view, opened.dialog) !== opened.key
+/** An open sheet, which closes by itself once `keyOf` what it holds is no longer what it was when opened. */
+export function useExpiring<D>(keyOf: (dialog: D) => string) {
+  const [opened, setOpened] = useState<{ dialog: D; key: string } | null>(null)
+  const stale = opened !== null && keyOf(opened.dialog) !== opened.key
 
   // Drop the stale dialog from state too, so it cannot reappear if the old state comes round again.
   if (stale) setOpened(null)
 
   return {
     dialog: opened === null || stale ? null : opened.dialog,
-    open: (dialog: GameDialog | null) => setOpened(dialog === null ? null : { dialog, key: keyOf(view, dialog) }),
+    open: (dialog: D | null) => setOpened(dialog === null ? null : { dialog, key: keyOf(dialog) }),
     /** Closes `dialog` only: a late reply to its command must not close a sheet opened since. */
-    close: (dialog: GameDialog) => setOpened((o) => (o?.dialog === dialog ? null : o)),
+    close: (dialog: D) => setOpened((o) => (o?.dialog === dialog ? null : o)),
   }
+}
+
+/** The open sheet of a score screen; it closes by itself once what it was opened for changes. */
+export function useGameDialog(view: GameView) {
+  return useExpiring<GameDialog>((dialog) => keyOf(view, dialog))
 }

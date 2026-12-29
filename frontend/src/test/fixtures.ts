@@ -31,7 +31,7 @@ export const movesUpTo = (number: number): Move[] => [
 ]
 
 export function lobbyView(): GameView {
-  return { ...base, status: 'LOBBY', players, currentPlayerId: null, sheets: [], lastAction: null, round: null }
+  return { ...base, status: 'LOBBY', players, currentPlayerId: null, sheets: [], round: null }
 }
 
 export function inProgressView(overrides: Partial<GameView> = {}): GameView {
@@ -41,7 +41,6 @@ export function inProgressView(overrides: Partial<GameView> = {}): GameView {
     players,
     currentPlayerId: ANA,
     sheets: players.map((p) => emptySheet(p.id)),
-    lastAction: null,
     round: 1,
     ...overrides,
   }
@@ -53,7 +52,7 @@ export function patchSheet(view: GameView, playerId: string, patch: Partial<Shee
 }
 
 export function cancelledView(): GameView {
-  return { ...base, status: 'CANCELLED', players, currentPlayerId: null, sheets: [], lastAction: null, round: null }
+  return { ...base, status: 'CANCELLED', players, currentPlayerId: null, sheets: [], round: null }
 }
 
 export function finishedView(): GameView {
@@ -62,7 +61,7 @@ export function finishedView(): GameView {
     { ...emptySheet(BRUNO), upperTotal: 50, lowerTotal: 120, total: 170 },
     { ...emptySheet(CARLA), upperTotal: 40, lowerTotal: 100, total: 140 },
   ]
-  return { ...base, status: 'FINISHED', players, currentPlayerId: null, sheets, lastAction: null, round: 13 }
+  return { ...base, status: 'FINISHED', players, currentPlayerId: null, sheets, round: 13 }
 }
 
 /** Bruno wins; Ana and Carla tie for second. Totals are the sum of their parts. */

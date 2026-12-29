@@ -18,7 +18,6 @@ describe('newLocalGame', () => {
     expect(v.players.map((p) => p.name)).toEqual(['Ana', 'Bruno'])
     expect(v.currentPlayerId).toBe(v.players[0].id)
     expect(v.hostId).toBe(v.players[0].id)
-    expect(v.lastAction ?? null).toBeNull()
     expect(v.round).toBe(1)
     expect(v.moves).toEqual([])
     expect(v.players.map((p) => p.hasPhone)).toEqual([false, false])
@@ -104,10 +103,7 @@ describe('extra Yams', () => {
     expect(v.sheets[0].boxes.CHANCE).toBe(0)
     expect(v.sheets[0].extraYams).toEqual({ crossOut: 'CHANCE' })
     expect(v.sheets[0].lowerTotal).toBe(100)
-    expect(v.lastAction).toMatchObject({
-      type: 'EXTRA_YAMS',
-      crossOut: 'CHANCE',
-    })
+    expect(v.moves.at(-1)).toMatchObject({ type: 'EXTRA_YAMS', category: 'CHANCE' })
   })
 
   it('works once only', () => {
@@ -143,7 +139,7 @@ describe('undo', () => {
     expect(toView(back).sheets[1].boxes.ONES).toBeUndefined()
     expect(toView(back).currentPlayerId).toBe(toView(back).players[1].id)
     // The move before is now the latest one, and can be undone too.
-    expect(toView(back).lastAction).toMatchObject({ type: 'SCORED', playerId: 'p1', points: 3 })
+    expect(toView(back).moves.at(-1)).toMatchObject({ type: 'SCORED', playerId: 'p1', points: 3 })
     expect(toView(must(undo(back)))).toEqual(toView(start))
   })
 

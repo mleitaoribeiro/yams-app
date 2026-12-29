@@ -1,6 +1,6 @@
 import { GameSheet } from '../components/GameSheet'
+import { MoveList } from '../components/MoveList'
 import { ScoreGrid } from '../components/ScoreGrid'
-import { UndoControl } from '../components/UndoControl'
 import { correctDialog, useGameDialog } from '../components/useGameDialog'
 import type { GameActions } from '../game/actions'
 import type { GameResult, GameView } from '../game/types'
@@ -35,7 +35,7 @@ export function Result({ result, view, actions, onNewGame }: Props) {
       </ol>
       <ScoreGrid view={view} onCorrect={(playerId, category) => open(correctDialog(view, playerId, category))} />
       <div className="bottom-bar">
-        <UndoControl view={view} actions={actions} />
+        <MoveList view={view} actions={actions} />
         <button type="button" className="new-game" onClick={onNewGame}>
           {t('result.new')}
         </button>

@@ -12,7 +12,6 @@ beforeEach(() => {
 const withLast = (): GameView => ({
   ...finishedView(),
   moves: movesUpTo(5),
-  lastAction: { type: 'SCORED', playerId: 'p-ana', enteredBy: 'p-ana', category: 'CHANCE', points: 22 },
 })
 
 function setup(view: GameView = withLast(), onNewGame = vi.fn()) {
@@ -53,10 +52,10 @@ describe('Result', () => {
     expect(actions.correct).toHaveBeenCalledWith('p-bruno', 'CHANCE', 22, null)
   })
 
-  it('asks before undoing, then undoes', () => {
+  it('undoes from the list of moves', () => {
     const { actions } = setup()
     fireEvent.click(screen.getByRole('button', { name: 'Anular' }))
-    const dialog = screen.getByRole('dialog')
+    const dialog = screen.getByRole('dialog', { name: 'Que jogadas queres anular?' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Anular' }))
     expect(actions.rewind).toHaveBeenCalledWith(5, 5)
   })

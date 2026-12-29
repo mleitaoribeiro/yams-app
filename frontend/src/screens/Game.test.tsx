@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameView } from '../game/types'
 import { I18nProvider } from '../i18n/I18n'
-import { fakeActions, inProgressView, movesUpTo, patchSheet } from '../test/fixtures'
+import { fakeActions, inProgressView, patchSheet } from '../test/fixtures'
 import { Game } from './Game'
 
 beforeEach(() => {
@@ -28,14 +28,9 @@ const withYams50 = (): GameView => {
 
 const withLast = (): GameView =>
   inProgressView({
-    moves: movesUpTo(5),
-    lastAction: {
-      type: 'SCORED',
-      playerId: 'p-ana',
-      enteredBy: 'p-bruno',
-      category: 'FOUR_OF_A_KIND',
-      points: 17,
-    },
+    moves: [
+      { number: 5, type: 'SCORED', playerId: 'p-ana', enteredBy: 'p-bruno', category: 'FOUR_OF_A_KIND', points: 17 },
+    ],
   })
 
 const openEntry = () => {
@@ -144,23 +139,20 @@ describe('Game', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('disables Anular with no last action', () => {
-    render(ui({ view: inProgressView(), actions: fakeActions() }))
-    expect((screen.getByRole('button', { name: 'Anular' }) as HTMLButtonElement).disabled).toBe(true)
+  it('describes the latest move under the header', () => {
+    const view = withLast()
+    const correction = { number: 6, type: 'CORRECTED', playerId: 'p-ana', enteredBy: 'p-ana', category: 'FOUR_OF_A_KIND' } as const
+    render(ui({ view: { ...view, moves: [...view.moves, { ...correction, before: 17 }] }, actions: fakeActions() }))
+    expect(screen.getByText('Ana · Quadrado: 17 apagado')).toBeTruthy()
   })
 
-  it('confirms before undoing the last action', async () => {
+  it('undoes from the list of moves', () => {
     const actions = fakeActions()
     render(ui({ view: withLast(), actions }))
-    fireEvent.click(screen.getByRole('button', { name: 'Anular' }))
-    expect(
-      screen.getByRole('dialog', {
-        name: 'Anular Ana · Quadrado: 17 — por Bruno?',
-      }),
-    ).toBeTruthy()
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Anular' }))
+    click('Anular')
+    const list = screen.getByRole('dialog', { name: 'Que jogadas queres anular?' })
+    fireEvent.click(within(list).getByRole('button', { name: 'Anular' }))
     expect(actions.rewind).toHaveBeenCalledWith(5, 5)
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('shows the reconnecting banner only when the connection is down', () => {
@@ -203,25 +195,6 @@ describe('Game', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('closes the Anular dialog when the last action changes', () => {
-    const actions = fakeActions()
-    const { rerender } = render(ui({ view: withLast(), actions }))
-    fireEvent.click(screen.getByRole('button', { name: 'Anular' }))
-    expect(screen.getByRole('dialog')).toBeTruthy()
-    const other = inProgressView({
-      moves: movesUpTo(6),
-      lastAction: {
-        type: 'SCORED',
-        playerId: 'p-bruno',
-        enteredBy: 'p-bruno',
-        category: 'CHANCE',
-        points: 20,
-      },
-    })
-    rerender(ui({ view: other, actions }))
-    expect(screen.queryByRole('dialog')).toBeNull()
-  })
-
   it('opens modal dialogs that Escape closes', () => {
     const open = [
       () => openEntry(),
@@ -229,7 +202,7 @@ describe('Game', () => {
       () => fireEvent.click(screen.getByRole('button', { name: 'Anular' })),
     ]
     for (const action of open) {
-      const view = { ...withYams50(), lastAction: withLast().lastAction, moves: withLast().moves }
+      const view = { ...withYams50(), moves: withLast().moves }
       const { unmount } = render(ui({ view, actions: fakeActions(), me: 'p-ana' }))
       action()
       expect(screen.getByRole('dialog').getAttribute('aria-modal')).toBe('true')
@@ -240,7 +213,7 @@ describe('Game', () => {
   })
 
   it('disables Anular, Yams extra and Marcar while a command is pending', () => {
-    const view = { ...withYams50(), lastAction: withLast().lastAction, moves: withLast().moves }
+    const view = { ...withYams50(), moves: withLast().moves }
     render(ui({ view, actions: fakeActions({ pending: true }) }))
     expect((screen.getByRole('button', { name: 'Anular' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Yams extra' }) as HTMLButtonElement).disabled).toBe(true)

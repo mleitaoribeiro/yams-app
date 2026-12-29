@@ -87,6 +87,8 @@ export const pt = {
   'last.scored': '{player} · {category}: {points}',
   'last.crossed': '{player} · {category}: riscado',
   'last.extraYams': 'Yams extra de {player} (riscou {category})',
+  'last.corrected': '{player} · {category}: {before} → {points}',
+  'last.deleted': '{player} · {category}: {before} apagado',
   'last.by': ' — por {by}',
 
   'entry.title': '{name} · {category}',
@@ -102,7 +104,8 @@ export const pt = {
   'extra.confirm': 'Confirmar',
   'extra.cancel': 'Cancelar',
 
-  'undo.confirm': 'Anular {description}?',
+  'undo.title': 'Que jogadas queres anular?',
+  'undo.many': 'Anular {n} jogadas',
   'undo.yes': 'Anular',
   'undo.no': 'Cancelar',
 

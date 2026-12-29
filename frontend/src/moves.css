@@ -1,0 +1,21 @@
+/* The list of moves to undo. Colours come from theme.css. */
+
+/* Only the list scrolls, so the title and the buttons stay on a small phone. */
+.move-sheet { display: flex; flex-direction: column; max-height: 85dvh; }
+.move-sheet > * { flex-shrink: 0; }
+.move-sheet > .move-list { flex-shrink: 1; min-height: 0; overflow: auto; list-style: none; margin: 12px 0; padding: 0; }
+.move-list button {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 6px;
+  padding: 6px 12px;
+  font-size: 1rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  background: var(--raised);
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.move-list button[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent); font-weight: 700; }

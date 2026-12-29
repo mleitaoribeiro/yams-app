@@ -5,6 +5,7 @@ import App from './App'
 import { I18nProvider } from './i18n/I18n'
 import './theme.css'
 import './seats.css'
+import './moves.css'
 
 const root = document.getElementById('root')
 if (root) {

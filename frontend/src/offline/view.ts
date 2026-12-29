@@ -4,7 +4,6 @@ import {
   type Category,
   type GameResult,
   type GameView,
-  type LastAction,
   type Move,
   type SheetView,
 } from '../game/types'
@@ -37,19 +36,9 @@ function sheetView(playerId: string, board: Board): SheetView {
 
 const moveView = ({ move }: LocalMove): Move => ({ ...move, enteredBy: move.playerId })
 
-/** The latest move, unless there is none or it is a correction, which `lastAction` cannot describe. */
-function lastView(last: Move | undefined): LastAction | null {
-  if (last === undefined || last.type === 'CORRECTED') return null
-  const { playerId, enteredBy, category } = last
-  return last.type === 'SCORED'
-    ? { type: 'SCORED', playerId, enteredBy, category, points: last.points }
-    : { type: 'EXTRA_YAMS', playerId, enteredBy, crossOut: category }
-}
-
 /** The same snapshot shape the server sends; offline there is no host, so the first seat stands in. */
 export function toView(g: LocalGame): GameView {
   const finished = isComplete(g.board, g.players)
-  const moves = g.moves.map(moveView)
   return {
     id: 'local',
     joinCode: '',
@@ -58,9 +47,8 @@ export function toView(g: LocalGame): GameView {
     players: g.players.map((p) => ({ ...p, hasPhone: false })),
     currentPlayerId: finished ? null : g.board.turn.current,
     sheets: g.players.map((p) => sheetView(p.id, g.board)),
-    lastAction: lastView(moves.at(-1)),
     round: g.board.turn.round,
-    moves,
+    moves: g.moves.map(moveView),
   }
 }
 

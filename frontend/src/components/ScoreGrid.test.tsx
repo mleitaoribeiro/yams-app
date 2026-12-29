@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Category, GameView, LastAction } from '../game/types'
-import { I18nProvider, useT } from '../i18n/I18n'
+import type { Category, GameView, Move } from '../game/types'
+import { I18nProvider } from '../i18n/I18n'
 import { inProgressView, patchSheet } from '../test/fixtures'
-import { ScoreGrid, lastActionText } from './ScoreGrid'
+import { ScoreGrid } from './ScoreGrid'
 
 beforeEach(() => {
   localStorage.setItem('yams.lang', 'pt')
@@ -127,128 +127,31 @@ describe('ScoreGrid', () => {
     expect(screen.getByText('Ana')).toBeInTheDocument()
   })
 
-  it('highlights the last action cell', () => {
-    const lastAction: LastAction = {
-      type: 'SCORED',
-      playerId: 'p-bruno',
-      enteredBy: 'p-bruno',
-      category: 'FOUR_OF_A_KIND',
-      points: 17,
-    }
-    const view = {
-      ...withSheet(1, { boxes: { FOUR_OF_A_KIND: 17 } }),
-      lastAction,
-    }
-    const { container } = renderGrid(view)
+  const move = { number: 2, playerId: 'p-bruno', enteredBy: 'p-bruno', category: 'FOUR_OF_A_KIND' } as const
+  const older: Move = { ...move, number: 1, playerId: 'p-ana', type: 'SCORED', points: 9 }
+
+  it.each([
+    ['a score', { ...move, type: 'SCORED', points: 17 }],
+    ['an extra Yams', { ...move, type: 'EXTRA_YAMS' }],
+    ['a correction', { ...move, type: 'CORRECTED', before: 18, points: 17 }],
+    ['a deleted score', { ...move, type: 'CORRECTED', before: 18 }],
+  ] satisfies [string, Move][])('highlights the box of the latest move: %s', (_, latest) => {
+    const { container } = renderGrid(inProgressView({ moves: [older, latest] }))
     expect(cell(container, 'p-bruno', 'FOUR_OF_A_KIND')).toHaveClass('last')
-    expect(cell(container, 'p-ana', 'FOUR_OF_A_KIND')).not.toHaveClass('last')
+    expect(container.querySelectorAll('td.last')).toHaveLength(1)
+  })
+
+  it('highlights nothing without a move', () => {
+    const { container } = renderGrid(inProgressView())
+    expect(container.querySelectorAll('td.last')).toHaveLength(0)
   })
 })
 
-function text(lastAction: LastAction | null) {
-  let result: string | null = null
-  function Probe() {
-    const { t } = useT()
-    result = lastActionText(t, { ...inProgressView(), lastAction })
-    return null
-  }
-  render(
-    <I18nProvider>
-      <Probe />
-    </I18nProvider>,
-  )
-  return result
-}
-
 describe('ScoreGrid extras', () => {
-  it('puts the last class on the crossed-out box after an extra Yams', () => {
-    const lastAction: LastAction = {
-      type: 'EXTRA_YAMS',
-      playerId: 'p-ana',
-      enteredBy: 'p-ana',
-      crossOut: 'CHANCE',
-    }
-    const view = { ...withSheet(0, { boxes: { CHANCE: 0 }, extraYams: { crossOut: 'CHANCE' } }), lastAction }
-    const { container } = renderGrid(view)
-    expect(cell(container, 'p-ana', 'CHANCE')).toHaveClass('last')
-  })
-
   it('renders 20 player columns', () => {
     const players = Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, name: `Jogador ${i}`, hasPhone: true }))
     const sheets = players.map((p) => ({ ...inProgressView().sheets[0]!, playerId: p.id }))
     renderGrid({ ...inProgressView(), players, sheets, currentPlayerId: 'p0' })
     expect(screen.getAllByRole('columnheader')).toHaveLength(21)
-  })
-})
-
-describe('lastActionText', () => {
-  it('reads an extra Yams entered by someone else', () => {
-    expect(text({ type: 'EXTRA_YAMS', playerId: 'p-ana', enteredBy: 'p-bruno', crossOut: 'CHANCE' })).toBe(
-      'Yams extra de Ana (riscou Chance) — por Bruno',
-    )
-  })
-
-  it('speaks English when the language is English', () => {
-    localStorage.setItem('yams.lang', 'en')
-    expect(
-      text({
-        type: 'SCORED',
-        playerId: 'p-ana',
-        enteredBy: 'p-bruno',
-        category: 'FOUR_OF_A_KIND',
-        points: 17,
-      }),
-    ).toBe('Ana · Four of a kind: 17 — by Bruno')
-  })
-
-  it('names who entered it when that is another player', () => {
-    expect(
-      text({
-        type: 'SCORED',
-        playerId: 'p-ana',
-        enteredBy: 'p-bruno',
-        category: 'FOUR_OF_A_KIND',
-        points: 17,
-      }),
-    ).toBe('Ana · Quadrado: 17 — por Bruno')
-  })
-
-  it('omits the name when the player entered it themselves', () => {
-    expect(
-      text({
-        type: 'SCORED',
-        playerId: 'p-ana',
-        enteredBy: 'p-ana',
-        category: 'FOUR_OF_A_KIND',
-        points: 17,
-      }),
-    ).toBe('Ana · Quadrado: 17')
-  })
-
-  it('reads a zero as crossed out', () => {
-    expect(
-      text({
-        type: 'SCORED',
-        playerId: 'p-ana',
-        enteredBy: 'p-ana',
-        category: 'FOUR_OF_A_KIND',
-        points: 0,
-      }),
-    ).toBe('Ana · Quadrado: riscado')
-  })
-
-  it('reads an extra Yams', () => {
-    expect(
-      text({
-        type: 'EXTRA_YAMS',
-        playerId: 'p-ana',
-        enteredBy: 'p-ana',
-        crossOut: 'CHANCE',
-      }),
-    ).toBe('Yams extra de Ana (riscou Chance)')
-  })
-
-  it('is null without a last action', () => {
-    expect(text(null)).toBeNull()
   })
 })

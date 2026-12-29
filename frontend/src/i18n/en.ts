@@ -89,6 +89,8 @@ export const en: Messages = {
   'last.scored': '{player} · {category}: {points}',
   'last.crossed': '{player} · {category}: crossed out',
   'last.extraYams': 'Extra Yams for {player} (crossed out {category})',
+  'last.corrected': '{player} · {category}: {before} → {points}',
+  'last.deleted': '{player} · {category}: {before} deleted',
   'last.by': ' — by {by}',
 
   'entry.title': '{name} · {category}',
@@ -104,7 +106,8 @@ export const en: Messages = {
   'extra.confirm': 'Confirm',
   'extra.cancel': 'Cancel',
 
-  'undo.confirm': 'Undo {description}?',
+  'undo.title': 'Which moves do you want to undo?',
+  'undo.many': 'Undo {n} moves',
   'undo.yes': 'Undo',
   'undo.no': 'Cancel',
 

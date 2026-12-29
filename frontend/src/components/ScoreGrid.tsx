@@ -1,15 +1,11 @@
-// The plan exports `lastActionText` beside the grid component, so the fast-refresh rule is off.
-/* oxlint-disable react/only-export-components */
 import { useId } from 'react'
 import { bonusState } from '../game/rules'
 import { canRemove } from '../game/seats'
 import { CATEGORIES, UPPER, type Category, type GameView, type Player, type SheetView } from '../game/types'
 import { useT } from '../i18n/I18n'
-import type { Messages } from '../i18n/pt'
 import { SeatHead, type Seating } from './SeatHead'
 
-type GridView = Pick<GameView, 'players' | 'sheets' | 'currentPlayerId' | 'lastAction' | 'moves'>
-type Translate = (key: keyof Messages, params?: Record<string, string | number>) => string
+type GridView = Pick<GameView, 'players' | 'sheets' | 'currentPlayerId' | 'moves'>
 
 interface Props {
   view: GridView
@@ -20,21 +16,6 @@ interface Props {
   onCorrect?(playerId: string, category: Category): void
   /** Puts arrows and ✕ under the names, and a ＋ column after them. */
   seating?: Seating
-}
-
-/** The line shown under the header describing the last action, or null when there is none. */
-export function lastActionText(t: Translate, view: GridView): string | null {
-  const last = view.lastAction
-  if (!last) return null
-  const nameOf = (id: string) => view.players.find((p) => p.id === id)?.name ?? id
-  const player = nameOf(last.playerId)
-  const category = (c: Category) => t(`box.${c}`)
-  const by = last.enteredBy === last.playerId ? '' : t('last.by', { by: nameOf(last.enteredBy) })
-  if (last.type === 'EXTRA_YAMS') {
-    return t('last.extraYams', { player, category: category(last.crossOut) }) + by
-  }
-  const key = last.points === 0 ? 'last.crossed' : 'last.scored'
-  return t(key, { player, category: category(last.category), points: last.points }) + by
 }
 
 function bonusText(sheet: SheetView, dash: string): string {
@@ -48,8 +29,7 @@ export function ScoreGrid({ view, me, onPick, onCorrect, seating }: Props) {
   const { t, categoryName } = useT()
   const dash = t('game.pending')
   const gridId = useId()
-  const last = view.lastAction
-  const lastKey = last ? (last.type === 'SCORED' ? last.category : last.crossOut) : null
+  const last = view.moves.at(-1)
 
   const sheetOf = (id: string) => view.sheets.find((s) => s.playerId === id)
   const colClass = (id: string) => (id === view.currentPlayerId ? 'turn' : '')
@@ -113,7 +93,7 @@ export function ScoreGrid({ view, me, onPick, onCorrect, seating }: Props) {
         const classes = [
           colClass(p.id),
           sheetOf(p.id)?.boxes[category] === 0 ? 'crossed' : '',
-          lastKey === category && last?.playerId === p.id ? 'last' : '',
+          last?.category === category && last.playerId === p.id ? 'last' : '',
         ]
           .filter(Boolean)
           .join(' ')

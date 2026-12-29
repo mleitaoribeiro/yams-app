@@ -53,12 +53,6 @@ describe('corrections', () => {
     expect(toView(must(correctLocal(g, 'p1', 'SIXES', 18, null))).moves.at(-1)).not.toHaveProperty('points')
   })
 
-  it('are not described by lastAction', () => {
-    const g = play(game('Ana', 'Rui'), ['p1', 'SIXES', 18])
-    expect(toView(g).lastAction).not.toBeNull()
-    expect(toView(must(correctLocal(g, 'p1', 'SIXES', 18, 12))).lastAction).toBeNull()
-  })
-
   it('replacing a score updates the totals and the bonus', () => {
     const upper = UPPER.map((c, i): [string, Category, number] => ['p1', c, 3 * (i + 1)])
     const g = play(game('Ana'), ...upper)

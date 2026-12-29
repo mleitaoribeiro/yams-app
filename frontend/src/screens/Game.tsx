@@ -3,12 +3,13 @@ import type { LiveStatus } from '../api/live'
 import { CancelGame } from '../components/CancelGame'
 import { ConnectionBanner } from '../components/ConnectionBanner'
 import { GameSheet } from '../components/GameSheet'
-import { lastActionText, ScoreGrid } from '../components/ScoreGrid'
+import { MoveList } from '../components/MoveList'
+import { ScoreGrid } from '../components/ScoreGrid'
 import type { Seating } from '../components/SeatHead'
 import { Toast } from '../components/Toast'
-import { UndoControl } from '../components/UndoControl'
 import { correctDialog, entryDialog, extraDialog, useGameDialog } from '../components/useGameDialog'
 import type { GameActions } from '../game/actions'
+import { moveText } from '../game/moves'
 import { canExtraYams } from '../game/rules'
 import { step } from '../game/seats'
 import type { GameView } from '../game/types'
@@ -31,7 +32,7 @@ interface Props {
   onCancel?(): void
 }
 
-// Room for the header, last-action line and bottom bar around the grid.
+// Room for the header, last-move line and bottom bar around the grid.
 const layoutStyle = { '--grid-offset': '13rem' } as CSSProperties
 // The host's "Cancelar jogo" row sits below the bottom bar.
 const hostLayoutStyle = { '--grid-offset': '16rem' } as CSSProperties
@@ -50,7 +51,7 @@ export function Game({ view, actions, me, code, live, error, onDismissError, onE
       : current.id === me
         ? t('game.yourTurn')
         : t('game.turnOf', { name: current.name })
-  const lastLine = lastActionText(t, view)
+  const last = view.moves.at(-1)
 
   const ids = view.players.map((p) => p.id)
   const seating: Seating = {
@@ -79,7 +80,7 @@ export function Game({ view, actions, me, code, live, error, onDismissError, onE
         {code && <span className="game-code">{code}</span>}
         {pill !== null && <span className="turn-pill">{pill}</span>}
       </header>
-      <p className="last-line">{lastLine ?? ''}</p>
+      <p className="last-line">{last ? moveText(t, view.players, last) : ''}</p>
       {error && <Toast message={error} onDismiss={() => onDismissError?.()} />}
       <ScoreGrid
         view={view}
@@ -89,7 +90,7 @@ export function Game({ view, actions, me, code, live, error, onDismissError, onE
         seating={view.status === 'IN_PROGRESS' ? seating : undefined}
       />
       <div className="bottom-bar">
-        <UndoControl view={view} actions={actions} />
+        <MoveList view={view} actions={actions} />
         <button
           type="button"
           className="primary"
