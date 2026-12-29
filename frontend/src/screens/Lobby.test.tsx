@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '../i18n/I18n'
-import { lobbyView } from '../test/fixtures'
+import { brunoWithoutPhone, fakeActions, lobbyView } from '../test/fixtures'
 import { Lobby } from './Lobby'
 
 const LINK = 'https://y.onrender.com/?codigo=K7Q2MX'
@@ -11,20 +11,25 @@ function setup(over: Partial<Parameters<typeof Lobby>[0]> = {}) {
     view: lobbyView(),
     me: 'p-ana',
     onStart: vi.fn(),
-    pending: false,
+    actions: fakeActions(),
     origin: 'https://y.onrender.com',
     hostname: 'y.onrender.com',
     share: vi.fn().mockResolvedValue(undefined),
     copy: vi.fn().mockReturnValue(true),
     ...over,
   }
-  render(
+  const ui = (next: typeof props) => (
     <I18nProvider>
-      <Lobby {...props} />
-    </I18nProvider>,
+      <Lobby {...next} />
+    </I18nProvider>
   )
-  return props
+  const { rerender } = render(ui(props))
+  return { ...props, update: (change: Partial<typeof props>) => rerender(ui({ ...props, ...change })) }
 }
+
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const ORDER = ['p-ana', 'p-bruno', 'p-carla']
+const type = (name: string) => fireEvent.change(screen.getByLabelText('Nome do jogador'), { target: { value: name } })
 
 beforeEach(() => {
   localStorage.setItem('yams.lang', 'pt')
@@ -35,8 +40,11 @@ describe('Lobby', () => {
     setup()
     expect(screen.getByText('K7Q2MX')).toBeInTheDocument()
     expect(screen.getByText(LINK)).toBeInTheDocument()
-    const items = screen.getAllByRole('listitem').map((li) => li.textContent)
-    expect(items).toEqual(['Ana (anfitrião)', 'Bruno', 'Carla'])
+    const items = screen.getAllByRole('listitem')
+    expect(items).toHaveLength(3)
+    expect(items[0]).toHaveTextContent(/^Ana \(anfitrião\)/)
+    expect(items[1]).toHaveTextContent(/^Bruno/)
+    expect(items[2]).toHaveTextContent(/^Carla/)
   })
 
   it('lets a player leave the game, and offers no leave button without a handler', () => {
@@ -79,7 +87,7 @@ describe('Lobby', () => {
   })
 
   it('disables Começar while a start is pending', () => {
-    setup({ pending: true })
+    setup({ actions: fakeActions({ pending: true }) })
     expect(screen.getByRole('button', { name: 'Começar' })).toBeDisabled()
   })
 
@@ -136,5 +144,45 @@ describe('Lobby', () => {
   it('does not warn on a network address', () => {
     setup()
     expect(screen.queryByText(/endereço da rede/)).toBeNull()
+  })
+
+  it('lets a guest move players', () => {
+    const p = setup({ me: 'p-bruno' })
+    click('Descer Ana')
+    expect(p.actions.reorder).toHaveBeenCalledWith(['p-bruno', 'p-ana', 'p-carla'], ORDER)
+    click('Carla')
+    click('Primeiro lugar')
+    expect(p.actions.reorder).toHaveBeenLastCalledWith(['p-carla', 'p-ana', 'p-bruno'], ORDER)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('disables the list while a command is pending', () => {
+    setup({ actions: fakeActions({ pending: true }) })
+    expect(screen.getByRole('button', { name: 'Descer Ana' })).toBeDisabled()
+  })
+
+  it('closes the list of places when the players change', () => {
+    const p = setup()
+    click('Carla')
+    p.update({ view: { ...p.view, players: p.view.players.slice(1) } })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('marks who has no phone, and lets a guest remove only them', () => {
+    const p = setup({ me: 'p-ana', view: brunoWithoutPhone(lobbyView()) })
+    expect(screen.getAllByRole('listitem')[1]).toHaveTextContent(/^Bruno \(sem telemóvel\)/)
+    expect(screen.queryByRole('button', { name: 'Remover Carla' })).toBeNull()
+    click('Remover Bruno')
+    expect(p.actions.removePlayer).toHaveBeenCalledWith('p-bruno')
+  })
+
+  it('lets a guest add a player, emptying the field once they appear', () => {
+    const p = setup({ me: 'p-bruno' })
+    type(' Avó ')
+    click('Juntar jogador sem telemóvel')
+    expect(p.actions.addPlayer).toHaveBeenCalledWith('Avó')
+    expect(screen.getByLabelText('Nome do jogador')).toHaveValue(' Avó ')
+    p.update({ view: { ...p.view, players: [...p.view.players, { id: 'p-4', name: 'Avó', hasPhone: false }] } })
+    expect(screen.getByLabelText('Nome do jogador')).toHaveValue('')
   })
 })

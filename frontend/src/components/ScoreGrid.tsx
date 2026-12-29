@@ -2,11 +2,13 @@
 /* oxlint-disable react/only-export-components */
 import { useId } from 'react'
 import { bonusState } from '../game/rules'
+import { canRemove } from '../game/seats'
 import { CATEGORIES, UPPER, type Category, type GameView, type Player, type SheetView } from '../game/types'
 import { useT } from '../i18n/I18n'
 import type { Messages } from '../i18n/pt'
+import { SeatHead, type Seating } from './SeatHead'
 
-type GridView = Pick<GameView, 'players' | 'sheets' | 'currentPlayerId' | 'lastAction'>
+type GridView = Pick<GameView, 'players' | 'sheets' | 'currentPlayerId' | 'lastAction' | 'moves'>
 type Translate = (key: keyof Messages, params?: Record<string, string | number>) => string
 
 interface Props {
@@ -16,6 +18,8 @@ interface Props {
   onPick?(playerId: string, category: Category): void
   /** Makes the filled boxes tappable. */
   onCorrect?(playerId: string, category: Category): void
+  /** Puts arrows and ✕ under the names, and a ＋ column after them. */
+  seating?: Seating
 }
 
 /** The line shown under the header describing the last action, or null when there is none. */
@@ -40,7 +44,7 @@ function bonusText(sheet: SheetView, dash: string): string {
 }
 
 /** The paper score sheet: one column per player, boxes as rows. */
-export function ScoreGrid({ view, me, onPick, onCorrect }: Props) {
+export function ScoreGrid({ view, me, onPick, onCorrect, seating }: Props) {
   const { t, categoryName } = useT()
   const dash = t('game.pending')
   const gridId = useId()
@@ -49,6 +53,9 @@ export function ScoreGrid({ view, me, onPick, onCorrect }: Props) {
 
   const sheetOf = (id: string) => view.sheets.find((s) => s.playerId === id)
   const colClass = (id: string) => (id === view.currentPlayerId ? 'turn' : '')
+
+  // Keeps the borders of every row going under the ＋.
+  const addCell = seating && <td className="seat-add" />
 
   const sumRow = (key: string, label: string, text: (s: SheetView) => string) => (
     <tr className="sum" key={key}>
@@ -61,6 +68,7 @@ export function ScoreGrid({ view, me, onPick, onCorrect }: Props) {
           </td>
         )
       })}
+      {addCell}
     </tr>
   )
 
@@ -115,6 +123,7 @@ export function ScoreGrid({ view, me, onPick, onCorrect }: Props) {
           </td>
         )
       })}
+      {addCell}
     </tr>
   )
 
@@ -130,12 +139,40 @@ export function ScoreGrid({ view, me, onPick, onCorrect }: Props) {
         <thead>
           <tr>
             <th scope="col" />
-            {view.players.map((p) => (
-              <th key={p.id} scope="col" className={colClass(p.id)} title={p.name}>
-                <span className="name-cap">{p.id === me ? `${p.name} ${t('game.you')}` : p.name}</span>
-                {owedNote(p.id)}
+            {view.players.map((p, i) => {
+              const label = p.id === me ? `${p.name} ${t('game.you')}` : p.name
+              return (
+                <th key={p.id} scope="col" className={colClass(p.id)} title={p.name}>
+                  {seating ? (
+                    <SeatHead
+                      playerId={p.id}
+                      name={p.name}
+                      label={label}
+                      first={i === 0}
+                      last={i === view.players.length - 1}
+                      removable={canRemove(view, p.id)}
+                      seating={seating}
+                    />
+                  ) : (
+                    <span className="name-cap">{label}</span>
+                  )}
+                  {owedNote(p.id)}
+                </th>
+              )
+            })}
+            {seating && (
+              <th scope="col" className="seat-add">
+                <button
+                  type="button"
+                  className="add"
+                  disabled={seating.disabled}
+                  aria-label={t('player.add')}
+                  onClick={seating.onAdd}
+                >
+                  {t('game.add')}
+                </button>
               </th>
-            ))}
+            )}
           </tr>
         </thead>
         <tbody>

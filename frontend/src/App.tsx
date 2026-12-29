@@ -221,7 +221,7 @@ export default function App() {
         <Lobby
           view={view}
           me={me}
-          pending={state.pending}
+          actions={game.actions}
           onStart={() => void game.start()}
           onLeave={game.exit}
           onCancel={canCancel ? () => void game.cancel() : undefined}

@@ -1,3 +1,4 @@
+import type { EngineError } from '../offline/engine'
 import type { Messages } from './pt'
 
 // Each value is checked against `Messages` by the compiler, so a typo or a removed key fails `tsc`.
@@ -33,4 +34,9 @@ const KEYS: Record<string, keyof Messages> = {
 /** The message key for a backend error code (or `NETWORK`); unknown codes get a generic message. */
 export function errorKey(code: string): keyof Messages {
   return Object.hasOwn(KEYS, code) ? (KEYS[code] ?? 'error.unknown') : 'error.unknown'
+}
+
+/** For a name field, which only the name errors can come from; anything else reads as an invalid name. */
+export function nameErrorKey(error: EngineError): keyof Messages {
+  return error === 'NAME_TAKEN' ? 'setup.nameTaken' : error === 'GAME_FULL' ? 'setup.tooMany' : 'setup.nameInvalid'
 }

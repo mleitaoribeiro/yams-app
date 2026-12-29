@@ -52,6 +52,18 @@ test('moves, removes and starts trimmed with the names in order', async () => {
   expect(onStart).toHaveBeenCalledWith(['Bruno', 'Ana', 'Carla'])
 })
 
+test('moves a name straight to a seat, and never marks anyone without a phone', async () => {
+  const onStart = setup()
+  await add('Ana')
+  await add('Bruno')
+  await add('Carla')
+  await userEvent.click(screen.getByRole('button', { name: 'Carla' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Primeiro lugar' }))
+  expect(screen.queryByText(/sem telemóvel/)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Começar' }))
+  expect(onStart).toHaveBeenCalledWith(['Carla', 'Ana', 'Bruno'])
+})
+
 test('refuses a 21st player with the full-game message', async () => {
   setup()
   for (let i = 1; i <= 20; i++) await add(`J${i}`)

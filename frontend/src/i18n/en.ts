@@ -46,6 +46,16 @@ export const en: Messages = {
   'home.cancelledByHost': 'The host cancelled the game.',
   'home.cancelledByYou': 'Game cancelled.',
 
+  'seat.title': 'Move {name}',
+  'seat.first': 'First place',
+  'seat.after': 'After {name}',
+  'seat.left': 'Move {name} left',
+  'seat.right': 'Move {name} right',
+  'player.add': 'Add a player without a phone',
+  'player.addShort': 'Add',
+  'player.noPhone': '(no phone)',
+  'player.removeConfirm': 'Remove {name} from the game?',
+
   'lobby.code': 'Code',
   'lobby.share': 'Share',
   'lobby.shareText': 'Join my Yams game with the code {code}.',

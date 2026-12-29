@@ -1,17 +1,13 @@
 import { useState } from 'react'
+import { PlayerList } from '../components/PlayerList'
+import { nameErrorKey } from '../i18n/errors'
 import { useT } from '../i18n/I18n'
-import type { Messages } from '../i18n/pt'
 import { newLocalGame, type EngineError } from '../offline/engine'
 
 interface Props {
   /** Starts the game; returns the engine's error when the names are refused. */
   onStart(names: string[]): EngineError | null
   onBack(): void
-}
-
-/** Only the name errors can come from the setup; anything else is a bug and reads as an invalid name. */
-function messageKey(error: EngineError): keyof Messages {
-  return error === 'NAME_TAKEN' ? 'setup.nameTaken' : error === 'GAME_FULL' ? 'setup.tooMany' : 'setup.nameInvalid'
 }
 
 /** Offline setup: build the list of players (in turn order) and start. */
@@ -32,14 +28,6 @@ export function OfflineSetup({ onStart, onBack }: Props) {
     setError(null)
   }
 
-  const move = (i: number, by: -1 | 1) => {
-    const next = [...names]
-    const [item] = next.splice(i, 1)
-    if (item === undefined) return
-    next.splice(i + by, 0, item)
-    setNames(next)
-  }
-
   return (
     <main className="screen">
       <h1 className="title">{t('setup.title')}</h1>
@@ -51,39 +39,13 @@ export function OfflineSetup({ onStart, onBack }: Props) {
         }}
       >
         {names.length > 0 && (
-          <ol className="setup-list">
-            {names.map((name, i) => (
-              <li key={name.toLowerCase()} className="setup-row">
-                <span className="setup-name">{name}</span>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  disabled={i === 0}
-                  aria-label={t('setup.up', { name })}
-                  onClick={() => move(i, -1)}
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  disabled={i === names.length - 1}
-                  aria-label={t('setup.down', { name })}
-                  onClick={() => move(i, 1)}
-                >
-                  ↓
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={t('setup.remove', { name })}
-                  onClick={() => setNames(names.filter((_, j) => j !== i))}
-                >
-                  ✕
-                </button>
-              </li>
-            ))}
-          </ol>
+          // Names are unique, so they serve as ids.
+          <PlayerList
+            players={names.map((name) => ({ id: name, name, removable: true }))}
+            disabled={false}
+            onReorder={setNames}
+            onRemove={(removed) => setNames(names.filter((name) => name !== removed))}
+          />
         )}
         <label className="field">
           <span>{t('setup.name')}</span>
@@ -98,7 +60,7 @@ export function OfflineSetup({ onStart, onBack }: Props) {
         </label>
         {error !== null && (
           <p className="hint setup-error" role="alert">
-            {t(messageKey(error))}
+            {t(nameErrorKey(error))}
           </p>
         )}
         {names.length === 0 && error === null && <p className="hint">{t('setup.needOne')}</p>}

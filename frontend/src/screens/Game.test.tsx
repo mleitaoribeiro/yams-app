@@ -1,9 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GameActions } from '../game/actions'
 import type { GameView } from '../game/types'
 import { I18nProvider } from '../i18n/I18n'
-import { inProgressView, movesUpTo, patchSheet } from '../test/fixtures'
+import { fakeActions, inProgressView, movesUpTo, patchSheet } from '../test/fixtures'
 import { Game } from './Game'
 
 beforeEach(() => {
@@ -11,20 +10,6 @@ beforeEach(() => {
 })
 
 const STALE = 'Alguém jogou entretanto — a folha foi atualizada.'
-
-function fakeActions(overrides: Partial<GameActions> = {}): GameActions {
-  return {
-    score: vi.fn().mockResolvedValue(undefined),
-    extraYams: vi.fn().mockResolvedValue(undefined),
-    correct: vi.fn().mockResolvedValue(undefined),
-    rewind: vi.fn().mockResolvedValue(undefined),
-    reorder: vi.fn().mockResolvedValue(undefined),
-    addPlayer: vi.fn().mockResolvedValue(undefined),
-    removePlayer: vi.fn().mockResolvedValue(undefined),
-    pending: false,
-    ...overrides,
-  }
-}
 
 type GameProps = Parameters<typeof Game>[0]
 const ui = (props: GameProps) => (

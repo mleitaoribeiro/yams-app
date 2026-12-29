@@ -4,11 +4,13 @@ import { CancelGame } from '../components/CancelGame'
 import { ConnectionBanner } from '../components/ConnectionBanner'
 import { GameSheet } from '../components/GameSheet'
 import { lastActionText, ScoreGrid } from '../components/ScoreGrid'
+import type { Seating } from '../components/SeatHead'
 import { Toast } from '../components/Toast'
 import { UndoControl } from '../components/UndoControl'
 import { correctDialog, entryDialog, extraDialog, useGameDialog } from '../components/useGameDialog'
 import type { GameActions } from '../game/actions'
 import { canExtraYams } from '../game/rules'
+import { step } from '../game/seats'
 import type { GameView } from '../game/types'
 import { useT } from '../i18n/I18n'
 
@@ -50,6 +52,15 @@ export function Game({ view, actions, me, code, live, error, onDismissError, onE
         : t('game.turnOf', { name: current.name })
   const lastLine = lastActionText(t, view)
 
+  const ids = view.players.map((p) => p.id)
+  const seating: Seating = {
+    disabled: actions.pending,
+    onMove: (playerId, by) => void actions.reorder(step(ids, playerId, by), ids).catch(() => undefined),
+    onName: (playerId) => open({ kind: 'seat', playerId }),
+    onRemove: (playerId) => open({ kind: 'remove', playerId }),
+    onAdd: () => open({ kind: 'add' }),
+  }
+
   return (
     <main className="game" style={onCancel ? hostLayoutStyle : layoutStyle}>
       {live === 'down' && <ConnectionBanner />}
@@ -75,6 +86,7 @@ export function Game({ view, actions, me, code, live, error, onDismissError, onE
         me={me}
         onPick={(playerId, category) => open(entryDialog(view, playerId, category))}
         onCorrect={(playerId, category) => open(correctDialog(view, playerId, category))}
+        seating={view.status === 'IN_PROGRESS' ? seating : undefined}
       />
       <div className="bottom-bar">
         <UndoControl view={view} actions={actions} />

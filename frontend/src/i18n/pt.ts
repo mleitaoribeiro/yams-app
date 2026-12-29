@@ -44,6 +44,16 @@ export const pt = {
   'home.cancelledByHost': 'O anfitrião cancelou o jogo.',
   'home.cancelledByYou': 'Jogo cancelado.',
 
+  'seat.title': 'Mover {name}',
+  'seat.first': 'Primeiro lugar',
+  'seat.after': 'Depois de {name}',
+  'seat.left': 'Mover {name} para a esquerda',
+  'seat.right': 'Mover {name} para a direita',
+  'player.add': 'Juntar jogador sem telemóvel',
+  'player.addShort': 'Juntar',
+  'player.noPhone': '(sem telemóvel)',
+  'player.removeConfirm': 'Remover {name} do jogo?',
+
   'lobby.code': 'Código',
   'lobby.share': 'Partilhar',
   'lobby.shareText': 'Entra no meu jogo de Yams com o código {code}.',

@@ -1,3 +1,5 @@
+import { vi } from 'vitest'
+import type { GameActions } from '../game/actions'
 import type { GameResult, GameView, Move, SheetView } from '../game/types'
 
 const ANA = 'p-ana'
@@ -79,3 +81,22 @@ export function resultWithTie(): GameResult {
     sheets,
   }
 }
+
+/** Commands that succeed and change nothing. */
+export const fakeActions = (overrides: Partial<GameActions> = {}): GameActions => ({
+  score: vi.fn().mockResolvedValue(undefined),
+  extraYams: vi.fn().mockResolvedValue(undefined),
+  correct: vi.fn().mockResolvedValue(undefined),
+  rewind: vi.fn().mockResolvedValue(undefined),
+  reorder: vi.fn().mockResolvedValue(undefined),
+  addPlayer: vi.fn().mockResolvedValue(undefined),
+  removePlayer: vi.fn().mockResolvedValue(undefined),
+  pending: false,
+  ...overrides,
+})
+
+/** `view` with Bruno added by name instead of from his own phone. */
+export const brunoWithoutPhone = (view: GameView): GameView => ({
+  ...view,
+  players: view.players.map((p) => (p.id === BRUNO ? { ...p, hasPhone: false } : p)),
+})

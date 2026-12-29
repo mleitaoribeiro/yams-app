@@ -1,24 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GameActions } from '../game/actions'
 import type { GameView } from '../game/types'
 import { I18nProvider } from '../i18n/I18n'
-import { finishedView, movesUpTo, patchSheet, resultWithTie } from '../test/fixtures'
+import { fakeActions, finishedView, movesUpTo, patchSheet, resultWithTie } from '../test/fixtures'
 import { Result } from './Result'
 
 beforeEach(() => {
   localStorage.setItem('yams.lang', 'pt')
-})
-
-const fakeActions = (): GameActions => ({
-  score: vi.fn().mockResolvedValue(undefined),
-  extraYams: vi.fn().mockResolvedValue(undefined),
-  correct: vi.fn().mockResolvedValue(undefined),
-  rewind: vi.fn().mockResolvedValue(undefined),
-  reorder: vi.fn().mockResolvedValue(undefined),
-  addPlayer: vi.fn().mockResolvedValue(undefined),
-  removePlayer: vi.fn().mockResolvedValue(undefined),
-  pending: false,
 })
 
 const withLast = (): GameView => ({

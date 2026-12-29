@@ -1,5 +1,9 @@
 import { useState } from 'react'
+import { AddPlayerForm } from '../components/AddPlayerForm'
 import { CancelGame } from '../components/CancelGame'
+import { PlayerList } from '../components/PlayerList'
+import type { GameActions } from '../game/actions'
+import { canRemove } from '../game/seats'
 import type { GameView } from '../game/types'
 import { useT } from '../i18n/I18n'
 import { isLocalhost, shareLink } from '../session'
@@ -12,7 +16,8 @@ interface LobbyProps {
   onLeave?(): void
   /** Host only: cancels the game for everyone (the screen asks first). */
   onCancel?(): void
-  pending: boolean
+  /** Anyone may move, add and remove players; `pending` also holds back Começar and Cancelar. */
+  actions: GameActions
   origin: string
   hostname: string
   share?: (data: ShareData) => Promise<void>
@@ -47,11 +52,18 @@ function defaultShare(): ((data: ShareData) => Promise<void>) | undefined {
 }
 
 /** The waiting room: the code and link to hand out, who has joined, and Começar for the host. */
-export function Lobby({ view, me, onStart, onLeave, onCancel, pending, origin, hostname, share, copy }: LobbyProps) {
+export function Lobby({ view, me, onStart, onLeave, onCancel, actions, origin, hostname, share, copy }: LobbyProps) {
   const { t } = useT()
   const [copied, setCopied] = useState<boolean | null>(null)
   const link = shareLink(origin, view.joinCode)
   const isHost = view.hostId === me
+  const { pending } = actions
+  const ids = view.players.map((p) => p.id)
+  const players = view.players.map((p) => {
+    const notes = [p.id === view.hostId ? t('lobby.host') : '', p.hasPhone ? '' : t('player.noPhone')]
+    const note = notes.filter(Boolean).join(' ')
+    return { id: p.id, name: p.name, note: note || undefined, removable: canRemove(view, p.id) }
+  })
 
   const onShare = async () => {
     const doShare = share ?? defaultShare()
@@ -84,14 +96,21 @@ export function Lobby({ view, me, onStart, onLeave, onCancel, pending, origin, h
         </p>
         {isLocalhost(hostname) && <p className="hint">{t('lobby.localhost')}</p>}
         <h2 className="section-title">{t('lobby.players')}</h2>
-        <ul className="player-list">
-          {view.players.map((p) => (
-            <li key={p.id}>
-              {p.name}
-              {p.id === view.hostId ? ` ${t('lobby.host')}` : ''}
-            </li>
-          ))}
-        </ul>
+        <PlayerList
+          players={players}
+          disabled={pending}
+          onReorder={(next) => void actions.reorder(next, ids).catch(() => undefined)}
+          onRemove={(id) => void actions.removePlayer(id).catch(() => undefined)}
+        />
+        <AddPlayerForm
+          taken={view.players.map((p) => p.name)}
+          pending={pending}
+          onAdd={(name) => void actions.addPlayer(name).catch(() => undefined)}
+        >
+          <button type="submit" className="btn secondary" disabled={pending}>
+            {t('player.add')}
+          </button>
+        </AddPlayerForm>
         {isHost ? (
           <button type="button" className="btn primary" disabled={pending} onClick={onStart}>
             {t('lobby.start')}

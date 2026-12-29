@@ -4,6 +4,7 @@ import { registerSW } from 'virtual:pwa-register'
 import App from './App'
 import { I18nProvider } from './i18n/I18n'
 import './theme.css'
+import './seats.css'
 
 const root = document.getElementById('root')
 if (root) {

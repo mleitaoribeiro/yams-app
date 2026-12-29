@@ -1,12 +1,19 @@
 import { useState } from 'react'
 import { canExtraYams } from '../game/rules'
+import { canRemove } from '../game/seats'
 import type { Category, Entry, GameView, SheetView } from '../game/types'
 
-/** An open sheet, holding what the screen showed when it was opened: that is what gets sent. */
-export type GameDialog =
+/** A sheet about one box or one turn. */
+export type BoxDialog =
   | { kind: 'entry'; entry: Entry; category: Category }
   | { kind: 'extra'; entry: Entry }
   | { kind: 'correct'; playerId: string; category: Category; seen: number }
+
+/** A sheet about who is at the table. */
+export type TableDialog = { kind: 'seat'; playerId: string } | { kind: 'remove'; playerId: string } | { kind: 'add' }
+
+/** An open sheet, holding what the screen showed when it was opened: that is what gets sent. */
+export type GameDialog = BoxDialog | TableDialog
 
 const sheetOf = (view: GameView, playerId: string): SheetView | undefined =>
   view.sheets.find((s) => s.playerId === playerId)
@@ -38,6 +45,22 @@ export function correctDialog(view: GameView, playerId: string, category: Catego
 
 /** Everything a dialog was opened for, as it stands in `view`; a different key means it is out of date. */
 function keyOf(view: GameView, dialog: GameDialog): string {
+  switch (dialog.kind) {
+    case 'seat':
+      return view.players.map((p) => p.id).join()
+    case 'remove':
+      return `${canRemove(view, dialog.playerId)}`
+    case 'add':
+      // The sheet closes itself once the player is in; here, only when nobody can be added any more.
+      return `${view.status === 'FINISHED'}`
+    case 'entry':
+    case 'extra':
+    case 'correct':
+      return boxKey(view, dialog)
+  }
+}
+
+function boxKey(view: GameView, dialog: BoxDialog): string {
   const playerId = dialog.kind === 'correct' ? dialog.playerId : dialog.entry.playerId
   const sheet = sheetOf(view, playerId)
   if (sheet === undefined) return 'gone'

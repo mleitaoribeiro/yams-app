@@ -1,0 +1,45 @@
+/* Moving, adding and removing players. Colours come from theme.css. */
+
+/* The name of a player, tapped to move them. */
+.name-btn {
+  min-height: 44px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.score-grid button.name-cap { width: 100%; min-width: 44px; }
+.seat-arrows { display: flex; justify-content: center; }
+.seat-arrows button {
+  min-width: 32px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 1rem;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.seat-arrows button:disabled,
+.score-grid .add:disabled { opacity: 0.35; cursor: not-allowed; }
+.score-grid th.seat-add,
+.score-grid td.seat-add { min-width: 44px; width: 44px; padding: 0; }
+
+.setup-name .name-btn { min-width: 44px; text-align: left; }
+.add-player { display: flex; flex-direction: column; gap: 12px; }
+.sheet .add-player { margin-top: 12px; }
+.seat-list { list-style: none; max-height: 55dvh; overflow: auto; margin: 12px 0; padding: 0; }
+.seat-list button {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 6px;
+  font-size: 1rem;
+  color: var(--text);
+  background: var(--raised);
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.seat-list button[aria-current] { border-color: var(--accent); font-weight: 700; }
