@@ -151,12 +151,13 @@ same game. The game keeps, for each move, the sheets and turn state from before 
 
 ### Seat order
 
-- Only the **host** can reorder, in the waiting room and in progress; not once finished.
+- **Any player** can reorder, in the waiting room and in progress; not once finished.
 - The first seat plays first when the game starts, even if it is not the host.
 - During a game, moving someone changes only who comes next. The current turn stays where it is, and a
   player who has already played this round does not play again until the next.
-- The request carries the full new order. If it does not hold exactly the current players, it fails with
-  `STALE_PLAYERS`, and the phone reloads the game.
+- The request carries the full new order and the order the sender saw. If the order seen is not the current
+  one, or the new one does not hold exactly the same players, it fails with `STALE_PLAYERS` and the phone
+  reloads the game. So two people moving players at once cannot silently undo each other.
 
 ### Players without a phone
 
@@ -184,7 +185,7 @@ old app will meet the new server.
 | POST | `/games/{id}/corrections` | any player | `{playerId, category, seen, points}`; `points: null` deletes |
 | POST | `/games/{id}/rewind` | any player | `{to, latest}` (move numbers) |
 | POST | `/games/{id}/undo` | any player | for old apps: reverts the latest move; `STALE_TURN` if that is a correction |
-| PUT | `/games/{id}/order` | host | `{playerIds}` |
+| PUT | `/games/{id}/order` | any player | `{playerIds, seen}` (both full orders) |
 | POST | `/games/{id}/players` | host | `{playerName}` |
 | DELETE | `/games/{id}/players/{playerId}` | host | none |
 
@@ -208,29 +209,30 @@ New error codes, each with an HTTP mapping and a message in both languages: `COR
 
 ### Waiting room
 
-For the host, each name has ↑ ↓, as in the offline setup, and players without a phone also have ✕. Below
-the list, a name field with **Juntar jogador sem telemóvel**. Everyone else sees the list change live,
-with "(sem telemóvel)" beside those players.
+Everyone has ↑ ↓ beside each name, as in the offline setup, and sees the list change live, with
+"(sem telemóvel)" beside players without a phone. The host also has ✕ on those players and, below the
+list, a name field with **Juntar jogador sem telemóvel**.
 
 ### Score sheet
 
 ```
              | Ana (tu) | Rui   | Avó   |
-             |  ←  →    | ←  →  | ←  →  | ＋ |     arrows and ＋: host only
+             |  ←  →    | ←  →  | ←  →  | ＋ |     arrows: everyone; ＋: host only
  Triângulo   |   ＋     |  22   |  ＋   |
  Quadrado    |   18     |   ·   |  ＋   |
 ```
 
-- **Arrows** sit under each name and move that column one seat. The first ← and last → are disabled. Only
-  the host sees them; offline, the phone always does. Columns are at least 64px wide, so each arrow is
+- **Arrows** sit under each name and move that column one seat. The first ← and last → are disabled.
+  Every player has them. Columns are at least 64px wide, so each arrow is
   about 32px wide and 44px tall; the header stays fixed while scrolling, and the grid leaves room for it.
 - **Moving straight to a seat**: tapping a player's name opens "Mover Ana", a list of the places they can go:
   "Primeiro lugar", "Depois de Rui", "Depois de Avó"…, with the current place marked. One tap moves them and
-  closes the list. Same people as the arrows (host; offline, anyone), and the same rule: the current turn
+  closes the list. Every player can do it, as with the arrows, and the same rule applies: the current turn
   stays where it is. The list stays open when the turn passes, and closes if the players or their order
   change. The names in the waiting room and in the offline setup open the same list. **(call)**
-- **＋ column** at the right end of the names opens a small sheet: a name field and **Juntar**. In the same
-  place as the arrows, a player without a phone who can still be removed has ✕, with a confirmation.
+- **＋ column** at the right end of the names opens a small sheet: a name field and **Juntar**. Host only. In the
+  same place as the arrows, the host also sees, on a player without a phone who can still be removed, a ✕ with a
+  confirmation.
 - **Empty boxes** show ＋ for the current player, as today, and for any player who owes boxes. Under the
   name of a player who owes, a short note: "faltam 2".
 - **Filled boxes** are tappable. They open the entry sheet titled "Corrigir · Ana · Quadrado", showing the
@@ -294,8 +296,8 @@ its one undoable move, instead of being discarded.
 - **core**, by example: every rule above, including the Ana case, a late player, an extra Yams deleted, a
   finished game corrected, reopened and rewound, removing the player whose turn it is, removing the only
   player with empty boxes, and rewinding to a turn of a removed player.
-- **server**: each route through `Edge`, every new code, and two phones correcting the same box, or
-  entering the same roll, at once.
+- **server**: each route through `Edge`, every new code, and two phones correcting the same box,
+  entering the same roll, or moving players, at once.
 - **frontend**: each screen change, stale sheets closing, the ranking refetched after a correction, a saved
   offline game from the current version, and the wake lock asked for again on return and absent support.
 - **By hand**: a full game in the browser with two windows and one player without a phone; the screen
