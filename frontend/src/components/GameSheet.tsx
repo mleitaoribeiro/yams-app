@@ -50,6 +50,7 @@ function TableSheet({ dialog, view, actions, onClose }: SheetProps<TableDialog>)
         <SeatSheet
           players={view.players}
           moving={dialog.playerId}
+          pending={actions.pending}
           onMove={(after) => closing(actions.reorder(moveAfter(ids, dialog.playerId, after), ids), close)}
           onClose={close}
         />

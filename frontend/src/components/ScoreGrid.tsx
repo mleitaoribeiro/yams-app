@@ -130,7 +130,7 @@ export function ScoreGrid({ view, me, onPick, onCorrect, seating }: Props) {
   const owedNote = (id: string) => {
     const owed = sheetOf(id)?.owed ?? 0
     if (owed === 0) return null
-    return <span className="owed">{t(owed === 1 ? 'game.owedOne' : 'game.owedMany', { n: owed })}</span>
+    return <span id={`${gridId}-${id}-owed`} className="owed">{t(owed === 1 ? 'game.owedOne' : 'game.owedMany', { n: owed })}</span>
   }
 
   return (
@@ -142,7 +142,15 @@ export function ScoreGrid({ view, me, onPick, onCorrect, seating }: Props) {
             {view.players.map((p, i) => {
               const label = p.id === me ? `${p.name} ${t('game.you')}` : p.name
               return (
-                <th key={p.id} scope="col" className={colClass(p.id)} title={p.name}>
+                // Named after the player alone, or the buttons would be read with every score.
+                <th
+                  key={p.id}
+                  scope="col"
+                  className={colClass(p.id)}
+                  title={p.name}
+                  aria-label={label}
+                  aria-describedby={sheetOf(p.id)?.owed ? `${gridId}-${p.id}-owed` : undefined}
+                >
                   {seating ? (
                     <SeatHead
                       playerId={p.id}

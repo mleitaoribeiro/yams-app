@@ -7,12 +7,14 @@ interface Props {
   players: { id: string; name: string }[]
   /** The id of the player being moved. */
   moving: string
+  /** A command sent now would be dropped, so no place can be chosen. */
+  pending: boolean
   onMove(after: string | null): void
   onClose(): void
 }
 
 /** Bottom sheet listing every seat a player can go to, with their own marked. */
-export function SeatSheet({ players, moving, onMove, onClose }: Props) {
+export function SeatSheet({ players, moving, pending, onMove, onClose }: Props) {
   const { t } = useT()
   const titleId = useId()
   const ids = players.map((p) => p.id)
@@ -41,6 +43,7 @@ export function SeatSheet({ players, moving, onMove, onClose }: Props) {
               <li key={after ?? ''}>
                 <button
                   type="button"
+                  disabled={pending}
                   aria-current={current || undefined}
                   onClick={() => (current ? onClose() : onMove(after))}
                 >

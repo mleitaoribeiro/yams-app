@@ -7,7 +7,7 @@ import { SeatSheet } from './SeatSheet'
 beforeEach(() => localStorage.setItem('yams.lang', 'pt'))
 
 function setup(moving = 'p-bruno') {
-  const props = { players: inProgressView().players, moving, onMove: vi.fn(), onClose: vi.fn() }
+  const props = { players: inProgressView().players, moving, pending: false, onMove: vi.fn(), onClose: vi.fn() }
   render(
     <I18nProvider>
       <SeatSheet {...props} />

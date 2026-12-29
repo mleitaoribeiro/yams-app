@@ -23,7 +23,8 @@ export function AddPlayerForm({ taken, pending, onAdd, onAdded, children }: Prop
   const [draft, setDraft] = useState('')
   const [sent, setSent] = useState<string | null>(null)
   const [error, setError] = useState<EngineError | null>(null)
-  const added = sent !== null && taken.some((name) => name.toLowerCase() === sent.toLowerCase())
+  // Only while the field still holds what was sent: after a refusal something else may have been typed.
+  const added = draft.trim() === sent && taken.some((name) => name.toLowerCase() === sent.toLowerCase())
 
   const [arrived, setArrived] = useState(false)
 

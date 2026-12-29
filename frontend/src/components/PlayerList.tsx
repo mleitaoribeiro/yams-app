@@ -72,6 +72,7 @@ export function PlayerList({ players, disabled, onReorder, onRemove }: Props) {
         <SeatSheet
           players={players}
           moving={moving.id}
+          pending={disabled}
           onMove={(after) => {
             onReorder(moveAfter(ids, moving.id, after))
             setMoving(null)

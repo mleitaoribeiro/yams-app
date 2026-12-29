@@ -169,7 +169,7 @@ describe('Lobby', () => {
   })
 
   it('marks who has no phone, and lets a guest remove only them', () => {
-    const p = setup({ me: 'p-ana', view: brunoWithoutPhone(lobbyView()) })
+    const p = setup({ me: 'p-carla', view: brunoWithoutPhone(lobbyView()) })
     expect(screen.getAllByRole('listitem')[1]).toHaveTextContent(/^Bruno \(sem telemóvel\)/)
     expect(screen.queryByRole('button', { name: 'Remover Carla' })).toBeNull()
     click('Remover Bruno')
@@ -184,5 +184,17 @@ describe('Lobby', () => {
     expect(screen.getByLabelText('Nome do jogador')).toHaveValue(' Avó ')
     p.update({ view: { ...p.view, players: [...p.view.players, { id: 'p-4', name: 'Avó', hasPhone: false }] } })
     expect(screen.getByLabelText('Nome do jogador')).toHaveValue('')
+  })
+
+  it('offers no place to move to while a command is pending, only Cancelar', () => {
+    const p = setup({ actions: fakeActions({ pending: true }) })
+    click('Carla')
+    for (const place of ['Primeiro lugar', 'Depois de Ana', 'Depois de Bruno']) {
+      expect(screen.getByRole('button', { name: place })).toBeDisabled()
+    }
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeEnabled()
+    click('Primeiro lugar')
+    expect(p.actions.reorder).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })

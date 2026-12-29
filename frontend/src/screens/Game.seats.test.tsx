@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameActions } from '../game/actions'
 import type { GameView } from '../game/types'
 import { I18nProvider } from '../i18n/I18n'
-import { brunoWithoutPhone, fakeActions, finishedView, inProgressView, resultWithTie } from '../test/fixtures'
+import { brunoWithoutPhone, fakeActions, finishedView, inProgressView, patchSheet, resultWithTie } from '../test/fixtures'
 import { Game } from './Game'
 import { Result } from './Result'
 
@@ -35,7 +35,7 @@ describe('Game: moving players', () => {
   it('has arrows under every name, except off either end', () => {
     const { actions } = setup()
     for (const name of ['Ana', 'Bruno', 'Carla']) {
-      const head = screen.getByRole('columnheader', { name: new RegExp(`^${name}`) })
+      const head = screen.getByRole('columnheader', { name: name })
       expect(within(head).getByRole('button', { name: `Mover ${name} para a esquerda` })).toBeInTheDocument()
       expect(within(head).getByRole('button', { name: `Mover ${name} para a direita` })).toBeInTheDocument()
     }
@@ -83,6 +83,35 @@ describe('Game: moving players', () => {
     expect(screen.getByRole('dialog', { name: 'Mover Ana' })).toBeInTheDocument()
     update(reordered(view))
     noDialog()
+  })
+})
+
+describe('Game: a seat list open while a command is pending', () => {
+  it('offers no place to move to, only Cancelar', () => {
+    const { actions } = setup(inProgressView(), fakeActions({ pending: true }))
+    click('Ana')
+    expect(button('Depois de Carla')).toBeDisabled()
+    expect(button('Cancelar')).toBeEnabled()
+    click('Depois de Carla')
+    expect(actions.reorder).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+})
+
+describe('Game: the column headers', () => {
+  it('are named after the player alone, with what is owed as their description', () => {
+    render(
+      <I18nProvider>
+        <Game
+          view={patchSheet(brunoWithoutPhone(inProgressView()), 'p-bruno', { owed: 1 })}
+          me="p-ana"
+          actions={fakeActions()}
+        />
+      </I18nProvider>,
+    )
+    expect(screen.getByRole('columnheader', { name: 'Ana (tu)' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Bruno' })).toHaveAccessibleDescription('falta 1')
+    expect(screen.getByRole('columnheader', { name: 'Carla' })).toBeInTheDocument()
   })
 })
 

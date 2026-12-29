@@ -57,6 +57,15 @@ describe('AddPlayerSheet', () => {
     expect(props.onClose).toHaveBeenCalled()
   })
 
+  it('keeps a name typed after a refusal when someone else adds the refused one', () => {
+    const props = setup()
+    submit('Avó')
+    fireEvent.change(field(), { target: { value: 'Rui' } })
+    props.update({ taken: ['Ana', 'Bruno', 'Avó'] })
+    expect(props.onClose).not.toHaveBeenCalled()
+    expect(field()).toHaveValue('Rui')
+  })
+
   it('cannot send while a command is pending', () => {
     const props = setup()
     props.update({ pending: true })

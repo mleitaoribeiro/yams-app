@@ -94,13 +94,18 @@ body {
 .lang-btn.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 
 .toast {
+  /* Above the overlay of an open sheet, so that dismissing it does not close the sheet. */
+  position: sticky;
+  top: 8px;
+  z-index: 25;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 12px;
   padding: 10px 12px;
-  background: var(--danger-bg);
+  /* The tint over an opaque surface: the page and the overlay must not show through. */
+  background: linear-gradient(var(--danger-bg), var(--danger-bg)), var(--surface);
   color: var(--text);
   border: 1px solid var(--danger);
   border-radius: 10px;
