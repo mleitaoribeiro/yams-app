@@ -402,9 +402,11 @@ describe('Game: when an open sheet closes', () => {
 
 describe('Game: a reply that arrives after another sheet was opened', () => {
   it.each([
-    ['score', 'Marcar Quadrado — Ana', 'Marcar 17', 'Marcar Chance — Ana'],
-    ['correct', 'Corrigir Chance — Ana', 'Guardar', 'Corrigir 4 — Ana'],
-  ] as const)('%s: leaves the new sheet and what was typed in it', async (command, first, send, second) => {
+    ['score', 'another box', 'Marcar Quadrado — Ana', 'Marcar 17', 'Marcar Chance — Ana'],
+    ['score', 'the same box', 'Marcar Quadrado — Ana', 'Marcar 17', 'Marcar Quadrado — Ana'],
+    ['correct', 'another box', 'Corrigir Chance — Ana', 'Guardar', 'Corrigir 4 — Ana'],
+    ['correct', 'the same box', 'Corrigir Chance — Ana', 'Guardar', 'Corrigir Chance — Ana'],
+  ] as const)('%s: leaves the sheet of %s and what was typed in it', async (command, _, first, send, second) => {
     let reply: () => void = () => {}
     const sent = new Promise<void>((resolve) => (reply = resolve))
     const view = patchSheet(behind(), 'p-ana', { boxes: { CHANCE: command === 'correct' ? 22 : undefined, FOURS: 8 } })

@@ -119,8 +119,9 @@ becomes `500 INTERNAL_ERROR` with empty `details`.
 - `Category.scala` — enum of 13 boxes + `Section` (Upper/Lower).
 - `Points.scala` — opaque type; `Points.validate(category, n): Either[DomainError, Points]`
   implementing the table above.
-- `ScoreSheet.scala` — filled boxes `Map[Category, Points]`, `extraYams: Boolean`; `fill`,
-  `applyExtraYams`, `correct`, derived `upperTotal`, `bonus`, `lowerTotal`, `total`, `isComplete`.
+- `ScoreSheet.scala` — filled boxes `Map[Category, Points]`, `extraYams: Option[Category]` (the box
+  it crossed out); `fill`, `applyExtraYams`, `correct`, derived `upperTotal`, `bonus`, `lowerTotal`,
+  `total`, `isComplete`.
 - `Ids.scala` — `GameId`, `PlayerId`, `JoinCode`, `PlayerName` as opaque types.
 - `Game.scala` — `enum Game { Lobby, InProgress, Finished, Cancelled }`; which command each state
   accepts: `join`, `start`, `cancel`, `score`, `extraYams`, `correct`, `rewind`, `undo`, `reorder`,

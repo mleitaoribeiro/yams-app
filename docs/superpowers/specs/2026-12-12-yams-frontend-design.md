@@ -214,7 +214,8 @@ Pequena 0/30; Grande 0/40; Yams 0/50.
 The button is enabled only when the current player's Yams box holds 50, their `extraYams` is null, and
 another box is empty. It opens a sheet: "Yams extra para <nome>: +50. Escolhe a casa a riscar:" with
 the current player's empty boxes as buttons, then a confirm. Sends `POST /extra-yams
-{playerId: currentPlayerId, crossOut}`.
+{playerId, crossOut, catchUp, round | owed}`: `catchUp` false with the `round` seen for a turn, true with
+the count `owed` seen for a catch-up, as for a score.
 
 When a player who owes boxes may have an extra Yams, the entry sheet of their empty box also offers
 **Yams extra (+50, risca esta casa)**.

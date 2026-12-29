@@ -134,6 +134,15 @@ class SeatRoutesSuite extends CatsEffectSuite, RouteFixtures:
       r <- p.app.call(Method.DELETE, s"/games/${p.gameId}/players/nope", Some("wrong"))
     yield assertEquals(code(r), (Status.Unauthorized, "UNAUTHORIZED"))
 
+  test("a wrong token cannot change the order or add a player"):
+    for
+      p <- lobby
+      seats = List(p.ana._1, p.bea._1)
+      wrong = p.copy(bea = (p.bea._1, "wrong"))
+      order  <- reorder(wrong, seats.reverse, seats)
+      player <- add(wrong, "Cid")
+    yield List(order, player).foreach(r => assertEquals(code(r), (Status.Unauthorized, "UNAUTHORIZED")))
+
   test("INVALID_REQUEST 400 when an order or a name is missing"):
     for
       p     <- lobby
