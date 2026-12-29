@@ -19,7 +19,8 @@ play; and phones locked between turns. The app must keep up with the table inste
 2. **Refill a deleted box at any time**: the player does not have to wait for their turn, and never ends up
    with fewer scores than the others.
 3. **Rewind** as many moves as wanted, not only the last one.
-4. **Reorder players** in the waiting room and during the game.
+4. **Reorder players** in the waiting room and during the game, between any two turns: one seat at a time, or
+   any player straight to any seat.
 5. **Add players without a phone** in the waiting room and during the game. Anyone enters their scores.
 6. **Keep the screen on** while the score sheet is open.
 7. 1 to 6 also work in the offline game (one phone keeps the sheet), with the same rules.
@@ -223,6 +224,11 @@ with "(sem telemóvel)" beside those players.
 - **Arrows** sit under each name and move that column one seat. The first ← and last → are disabled. Only
   the host sees them; offline, the phone always does. Columns are at least 64px wide, so each arrow is
   about 32px wide and 44px tall; the header stays fixed while scrolling, and the grid leaves room for it.
+- **Moving straight to a seat**: tapping a player's name opens "Mover Ana", a list of the places they can go:
+  "Primeiro lugar", "Depois de Rui", "Depois de Avó"…, with the current place marked. One tap moves them and
+  closes the list. Same people as the arrows (host; offline, anyone), and the same rule: the current turn
+  stays where it is. The list stays open when the turn passes, and closes if the players or their order
+  change. The names in the waiting room and in the offline setup open the same list. **(call)**
 - **＋ column** at the right end of the names opens a small sheet: a name field and **Juntar**. In the same
   place as the arrows, a player without a phone who can still be removed has ✕, with a confirmation.
 - **Empty boxes** show ＋ for the current player, as today, and for any player who owes boxes. Under the
