@@ -16,7 +16,8 @@ play; and phones locked between turns. The app must keep up with the table inste
 ## Goals
 
 1. **Correct any box** of any player, at any time: replace the score, or delete it.
-2. **Refill a deleted box at any time**, without using a turn.
+2. **Refill a deleted box at any time**: the player does not have to wait for their turn, and never ends up
+   with fewer scores than the others.
 3. **Rewind** as many moves as wanted, not only the last one.
 4. **Reorder players** in the waiting room and during the game.
 5. **Add players without a phone** in the waiting room and during the game. Anyone enters their scores.
@@ -40,6 +41,9 @@ play; and phones locked between turns. The app must keep up with the table inste
 - A game that can never finish, or that waits for a player whose sheet is full.
 - Changing the seats or adding a player losing a score, or changing whose turn it is.
 - An old copy of the app, still cached on a phone, crashing against the new server.
+
+**Known limit (call):** an old cached app that is showing the final ranking does not refresh it when a score
+is corrected afterwards, until it is reloaded. The server cannot fix that for it.
 
 ## Approaches
 
@@ -65,14 +69,22 @@ break once boxes can be emptied, seats can change and players can arrive late. T
 - the `round`, starting at 1;
 - which players have already **taken their turn** in this round.
 
+A finished game keeps the same turn state (with its last current player), so it can be reopened.
+
 **Passing the turn.** From the current seat, go round the table to the next player who has not taken
 their turn this round and whose sheet is not full. If there is none, a new round starts: the set is
 cleared, and the same search runs from the same seat (so it can come back to the same player). With no
 corrections, reordering or late players this is exactly today's rotation.
 
 **Finish.** The game is finished when every sheet is full. A player whose sheet is full is skipped, so
-players with empty boxes go on taking turns until none are left. If a catch-up score fills the current
-player's sheet, the turn passes.
+players with empty boxes go on taking turns until none are left.
+
+**After every change** (score, catch-up, correction, rewind, adding or removing a player) the same two
+steps run, in this order:
+
+1. If every sheet of the players now in the game is full, the game is finished.
+2. Otherwise it is in progress. If the current player is no longer in the game or their sheet is full, the
+   turn passes from their seat.
 
 ### Owed boxes and catching up
 
@@ -97,7 +109,13 @@ sheet ends up the same, and this way a late player does not hold everyone up for
 
 A score request says which it is: `catchUp: false` (or absent) must be for the current player, else
 `STALE_TURN`; `catchUp: true` must be for a player who owes a box, else `STALE_TURN`, and never passes the
-turn, even if it has meanwhile become that player's turn. Extra Yams takes the same flag.
+turn because of the score itself, even if it has meanwhile become that player's turn. The app always sends
+`false` for the current player. Extra Yams takes the same flag.
+
+The player alone no longer identifies a turn: near the end, a late player can have several in a row, so two
+phones entering the same roll could both be accepted. The request therefore also carries what the sender
+saw: `round` for a turn, `owed` for a catch-up. A different value fails with `STALE_TURN`. An absent one
+(old app) is not checked.
 
 ### Corrections
 
@@ -110,6 +128,8 @@ Any player in the game may correct any **filled** box of any player, in progress
 - **Extra Yams**: the box it crossed out can only be deleted, which also takes away its +50 (the extra
   Yams can be entered again). The Yams box cannot be changed while the player has an extra Yams, since
   the extra Yams depends on it. Both refusals are `CORRECTION_NOT_ALLOWED`.
+- **Checks, in order**: game started and not cancelled, sender in the game, target player in the game,
+  `seen`, `CORRECTION_NOT_ALLOWED`, `INVALID_POINTS`.
 - **Finished games**: replacing keeps the game finished and the ranking is recomputed. Deleting reopens
   the game, and it is that player's turn.
 
@@ -119,11 +139,13 @@ Every score, extra Yams, catch-up and correction is a **move**, with a number th
 same game. The game keeps, for each move, the sheets and turn state from before it, back to the start.
 
 - Rewinding to a move reverts it **and every move after it**. Any player may do it, in progress or
-  finished (which reopens the game).
+  finished. Whether the game is then finished follows from the sheets: rewinding the last score reopens
+  it, while rewinding a replacement made after the end leaves it finished.
 - The request names the move to rewind to and the latest move the sender sees. If the latest move is
   another one, or the move no longer exists, it fails with `STALE_TURN`.
 - Seat order and the player list are **not** moves: a rewind changes scores and the turn only. **(call)**
-  A player added after the point rewound to stays, with an empty sheet.
+  A player added after the point rewound to stays, with an empty sheet. A player removed after it stays
+  removed, and if the restored turn was theirs it passes on.
 - `NOTHING_TO_UNDO` when there are no moves.
 
 ### Seat order
@@ -144,7 +166,10 @@ same game. The game keeps, for each move, the sheets and turn state from before 
 - Added during the game, they have not taken their turn in the current round.
 - The host can **remove** a player without a phone, in case of a typo, in the waiting room or during the
   game as long as no move in the history is theirs. Otherwise `PLAYER_NOT_REMOVABLE`, as for any player
-  with a phone. If it was their turn, the turn passes. **(call)**
+  with a phone. If it was their turn, the turn passes; if everyone else's sheet is full, the game finishes.
+  The last remaining player cannot be removed. **(call)**
+- When the player a request is *for* is no longer in the game, it fails with `STALE_PLAYERS`, not
+  `UNKNOWN_PLAYER`: that one means the *sender* is not in the game, and makes the phone forget it.
 
 ## API
 
@@ -153,11 +178,11 @@ old app will meet the new server.
 
 | Method | Path | Who | Body |
 |--------|------|-----|------|
-| POST | `/games/{id}/scores` | any player | gains optional `catchUp` |
-| POST | `/games/{id}/extra-yams` | any player | gains optional `catchUp` |
+| POST | `/games/{id}/scores` | any player | gains optional `catchUp`, `round`, `owed` |
+| POST | `/games/{id}/extra-yams` | any player | gains optional `catchUp`, `round`, `owed` |
 | POST | `/games/{id}/corrections` | any player | `{playerId, category, seen, points}`; `points: null` deletes |
 | POST | `/games/{id}/rewind` | any player | `{to, latest}` (move numbers) |
-| POST | `/games/{id}/undo` | any player | unchanged; reverts the latest move |
+| POST | `/games/{id}/undo` | any player | for old apps: reverts the latest move; `STALE_TURN` if that is a correction |
 | PUT | `/games/{id}/order` | host | `{playerIds}` |
 | POST | `/games/{id}/players` | host | `{playerName}` |
 | DELETE | `/games/{id}/players/{playerId}` | host | none |
@@ -166,6 +191,7 @@ All return the game snapshot. `GameView` gains:
 
 - on each player: `hasPhone`;
 - on each sheet: `owed`;
+- `round`;
 - `moves`, oldest first: `{number, type, playerId, enteredBy, category, points, before}`, where `type` is
   `SCORED`, `EXTRA_YAMS` or `CORRECTED`. `before` is the replaced value of a correction, and `points` is
   absent when the correction was a delete. The builder may adjust the exact fields.
@@ -174,7 +200,8 @@ All return the game snapshot. `GameView` gains:
 a correction, which old apps cannot describe. The new app uses `moves` only.
 
 New error codes, each with an HTTP mapping and a message in both languages: `CORRECTION_NOT_ALLOWED`
-(422), `STALE_PLAYERS` (409), `PLAYER_NOT_REMOVABLE` (409).
+(422), `STALE_PLAYERS` (409), `PLAYER_NOT_REMOVABLE` (409). The phone reloads the game after
+`STALE_PLAYERS`, `PLAYER_NOT_REMOVABLE` and `CATEGORY_ALREADY_FILLED`, as it does after `STALE_TURN`.
 
 ## Screens
 
@@ -203,11 +230,14 @@ with "(sem telemóvel)" beside those players.
 - **Filled boxes** are tappable. They open the entry sheet titled "Corrigir · Ana · Quadrado", showing the
   current score, with the usual field or fixed buttons, **Guardar** and **Apagar**. Saving an unchanged
   value is disabled. Apagar asks for no second confirmation, since Anular reverts it. **(call)**
+- **Boxes tied to an extra Yams**: the crossed-out box offers only **Apagar**, with a note that the +50 goes
+  too. The Yams box shows why it cannot be changed, and no buttons.
 - **Extra Yams while catching up**: the bottom button is still for the current player. When a player who
   owes boxes may have an extra Yams, the entry sheet of their empty box also offers **Yams extra (+50,
   risca esta casa)**.
-- An open sheet closes when what it was opened for changes: the turn, for a turn score; that player no
-  longer owing, for a catch-up; that box's value, for a correction.
+- An open sheet closes when what it was opened for changes: the player or the round, for a turn score; how
+  many boxes that player owes, for a catch-up; the box's value, for any of them; or the player leaving the
+  game.
 
 ### Anular
 
@@ -219,7 +249,9 @@ move arrives while the list is open, the list closes. The same list opens from t
 ### Ranking
 
 Boxes in the final sheet can be corrected as in the game. The ranking is fetched again whenever the
-finished game changes, not only when it becomes finished. No arrows and no ＋ column.
+finished game changes, not only when it becomes finished; until it arrives the previous one stays on
+screen. The final sheet is drawn from the live game, not from the fetched ranking, so a box never shows an
+old value. No arrows and no ＋ column.
 
 ### Screen on
 
@@ -233,7 +265,8 @@ it needs iOS 16.4, or 18.4 when opened from the home screen icon.
 
 The offline engine is a port of `core` and gets the same rules, tested with the same examples. There is no
 host: the phone can do everything. The setup screen already adds and orders players; arrows, ＋ and ✕ appear
-in the game too.
+in the game too. Nobody is marked "(sem telemóvel)", since there is only one phone. Player ids are never
+reused after a removal.
 
 A game saved by the current version (`yams.offline`) must still open after the update: it is converted, with
 its one undoable move, instead of being discarded.
@@ -249,12 +282,14 @@ its one undoable move, instead of being discarded.
 ## Testing
 
 - **core**, with properties: with no corrections, reordering or late players, turns are the old rotation;
-  any mix of moves, corrections, rewinds, reorders and additions can always be played to the end; only
+  any mix of moves, corrections, rewinds, reorders, additions and removals can always be played to the end; only
   players who owe can score outside their turn; rewinding to move n gives the sheets and turn from before
   it; reordering never changes sheets or the current player.
 - **core**, by example: every rule above, including the Ana case, a late player, an extra Yams deleted, a
-  finished game corrected and reopened, and removing the player whose turn it is.
-- **server**: each route through `Edge`, every new code, and two phones correcting the same box at once.
+  finished game corrected, reopened and rewound, removing the player whose turn it is, removing the only
+  player with empty boxes, and rewinding to a turn of a removed player.
+- **server**: each route through `Edge`, every new code, and two phones correcting the same box, or
+  entering the same roll, at once.
 - **frontend**: each screen change, stale sheets closing, the ranking refetched after a correction, a saved
   offline game from the current version, and the wake lock asked for again on return and absent support.
 - **By hand**: a full game in the browser with two windows and one player without a phone; the screen
