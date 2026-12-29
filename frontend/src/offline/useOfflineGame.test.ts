@@ -73,3 +73,35 @@ test('a refused score remembers its box for the message', async () => {
   await act(() => result.current.actions.score('CHANCE', 3))
   expect(result.current.errorCategory).toBe('CHANCE')
 })
+
+test('undo can be repeated back to the start, and has nothing left to undo there', async () => {
+  const { result } = renderHook(() => useOfflineGame())
+  act(() => void result.current.start(['Ana', 'Bruno']))
+  await act(() => result.current.actions.score('CHANCE', 20))
+  await act(() => result.current.actions.score('ONES', 3))
+  await act(() => result.current.actions.undo())
+  expect(result.current.view?.currentPlayerId).toBe('p2')
+  await act(() => result.current.actions.undo())
+  expect(result.current.view?.currentPlayerId).toBe('p1')
+  expect(result.current.view?.moves).toEqual([])
+  expect(result.current.error).toBeNull()
+  await act(() => result.current.actions.undo())
+  expect(result.current.error).toBe('NOTHING_TO_UNDO')
+})
+
+test('a game saved by the previous version opens and goes on', async () => {
+  const sheets = {
+    p1: { boxes: { CHANCE: 20 }, extraYams: null },
+    p2: { boxes: {}, extraYams: null },
+  }
+  const players = [
+    { id: 'p1', name: 'Ana' },
+    { id: 'p2', name: 'Bruno' },
+  ]
+  localStorage.setItem('yams.offline', JSON.stringify({ players, sheets, current: 1, last: null }))
+  const { result } = renderHook(() => useOfflineGame())
+  expect(result.current.view?.currentPlayerId).toBe('p2')
+  await act(() => result.current.actions.score('ONES', 3))
+  const again = renderHook(() => useOfflineGame())
+  expect(again.result.current.view).toMatchObject({ currentPlayerId: 'p1', round: 2 })
+})

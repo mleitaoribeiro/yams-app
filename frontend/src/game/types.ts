@@ -33,6 +33,13 @@ export const CATEGORIES: readonly Category[] = [
 /** The upper section (ONES to SIXES). */
 export const UPPER: readonly Category[] = CATEGORIES.slice(0, 6)
 
+export interface Player {
+  id: string
+  name: string
+  /** False for a player added by name, whose scores the others enter. */
+  hasPhone: boolean
+}
+
 export type GameStatus = 'LOBBY' | 'IN_PROGRESS' | 'FINISHED' | 'CANCELLED'
 
 /** One player's column; `boxes` holds only the filled boxes. */
@@ -44,6 +51,30 @@ export interface SheetView {
   bonus: number
   lowerTotal: number
   total: number
+  /** How many boxes the player is behind, and so may fill outside their turn. */
+  owed: number
+}
+
+/** One entry of the history; its number is never reused within a game. */
+export type Move =
+  | { number: number; type: 'SCORED'; playerId: string; enteredBy: string; category: Category; points: number }
+  | { number: number; type: 'EXTRA_YAMS'; playerId: string; enteredBy: string; category: Category }
+  | {
+      number: number
+      type: 'CORRECTED'
+      playerId: string
+      enteredBy: string
+      category: Category
+      before: number
+      /** Absent when the box was emptied. */
+      points?: number
+    }
+
+/** How a score is entered; `seen` is the round for a turn, the owed count for a catch-up. */
+export interface Entry {
+  playerId: string
+  catchUp: boolean
+  seen: number
 }
 
 export type LastAction =
@@ -56,10 +87,15 @@ export interface GameView {
   joinCode: string
   status: GameStatus
   hostId: string
-  players: { id: string; name: string }[]
+  players: Player[]
   currentPlayerId?: string | null
   sheets: SheetView[]
+  /** The latest move when it is a score or an extra Yams; null when it is a correction. */
   lastAction?: LastAction | null
+  /** Null until the game starts, and once it is cancelled. */
+  round: number | null
+  /** Every move not undone, oldest first. */
+  moves: Move[]
 }
 
 export interface Standing {

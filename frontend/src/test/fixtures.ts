@@ -5,9 +5,9 @@ const BRUNO = 'p-bruno'
 const CARLA = 'p-carla'
 
 const players = [
-  { id: ANA, name: 'Ana' },
-  { id: BRUNO, name: 'Bruno' },
-  { id: CARLA, name: 'Carla' },
+  { id: ANA, name: 'Ana', hasPhone: true },
+  { id: BRUNO, name: 'Bruno', hasPhone: true },
+  { id: CARLA, name: 'Carla', hasPhone: true },
 ]
 
 const emptySheet = (playerId: string): SheetView => ({
@@ -18,12 +18,13 @@ const emptySheet = (playerId: string): SheetView => ({
   bonus: 0,
   lowerTotal: 0,
   total: 0,
+  owed: 0,
 })
 
-const base = { id: 'g-1', joinCode: 'K7Q2MX', hostId: ANA }
+const base = { id: 'g-1', joinCode: 'K7Q2MX', hostId: ANA, moves: [] }
 
 export function lobbyView(): GameView {
-  return { ...base, status: 'LOBBY', players, currentPlayerId: null, sheets: [], lastAction: null }
+  return { ...base, status: 'LOBBY', players, currentPlayerId: null, sheets: [], lastAction: null, round: null }
 }
 
 export function inProgressView(overrides: Partial<GameView> = {}): GameView {
@@ -34,12 +35,13 @@ export function inProgressView(overrides: Partial<GameView> = {}): GameView {
     currentPlayerId: ANA,
     sheets: players.map((p) => emptySheet(p.id)),
     lastAction: null,
+    round: 1,
     ...overrides,
   }
 }
 
 export function cancelledView(): GameView {
-  return { ...base, status: 'CANCELLED', players, currentPlayerId: null, sheets: [], lastAction: null }
+  return { ...base, status: 'CANCELLED', players, currentPlayerId: null, sheets: [], lastAction: null, round: null }
 }
 
 export function finishedView(): GameView {
@@ -48,7 +50,7 @@ export function finishedView(): GameView {
     { ...emptySheet(BRUNO), upperTotal: 50, lowerTotal: 120, total: 170 },
     { ...emptySheet(CARLA), upperTotal: 40, lowerTotal: 100, total: 140 },
   ]
-  return { ...base, status: 'FINISHED', players, currentPlayerId: null, sheets, lastAction: null }
+  return { ...base, status: 'FINISHED', players, currentPlayerId: null, sheets, lastAction: null, round: 13 }
 }
 
 /** Bruno wins; Ana and Carla tie for second. Totals are the sum of their parts. */

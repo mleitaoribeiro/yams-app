@@ -10,6 +10,7 @@ const sheet = (over: Partial<SheetView> = {}): SheetView => ({
   bonus: 0,
   lowerTotal: 0,
   total: 0,
+  owed: 0,
   ...over,
 })
 

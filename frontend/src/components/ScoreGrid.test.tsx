@@ -128,7 +128,7 @@ describe('ScoreGrid extras', () => {
   })
 
   it('renders 20 player columns', () => {
-    const players = Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, name: `Jogador ${i}` }))
+    const players = Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, name: `Jogador ${i}`, hasPhone: true }))
     const sheets = players.map((p) => ({ ...inProgressView().sheets[0]!, playerId: p.id }))
     renderGrid({ ...inProgressView(), players, sheets, currentPlayerId: 'p0' })
     expect(screen.getAllByRole('columnheader')).toHaveLength(21)
