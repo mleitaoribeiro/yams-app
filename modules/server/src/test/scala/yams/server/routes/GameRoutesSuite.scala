@@ -257,6 +257,19 @@ class GameRoutesSuite extends CatsEffectSuite:
       assertEquals(str(r._2, "currentPlayerId"), p.ana._1)
       assertEquals(r._2.hcursor.downField("lastAction").as[Json], Right(Json.Null))
 
+  test("POST undo can be repeated until no move is left"):
+    for
+      p     <- started
+      _     <- score(p, p.ana._2, p.ana._1, "CHANCE", Json.fromInt(20))
+      _     <- score(p, p.bea._2, p.bea._1, "CHANCE", Json.fromInt(10))
+      one   <- undo(p, p.ana._2, p.bea._1)
+      two   <- undo(p, p.ana._2, p.ana._1)
+      three <- undo(p, p.ana._2, p.ana._1)
+    yield
+      assertEquals(one._2.hcursor.downField("lastAction").downField("playerId").as[String], Right(p.ana._1))
+      assertEquals(two._1, Status.Ok)
+      assertEquals(code(three), (Status.Conflict, "NOTHING_TO_UNDO"))
+
   // One test per row of the status table.
 
   test("INVALID_REQUEST 400: malformed JSON, unknown category, non-integer points, missing field"):

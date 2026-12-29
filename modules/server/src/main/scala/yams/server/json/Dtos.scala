@@ -73,22 +73,12 @@ object GameView:
 
   /** Maps a game to its wire snapshot; sheets follow turn order. */
   def from(game: Game): GameView = game match
-    case g: Game.Lobby =>
-      view(g, "LOBBY", g.host.id, Map.empty, None)
-    case g: Game.InProgress =>
-      view(g, "IN_PROGRESS", g.hostId, g.sheets, g.lastAction)
-    case g: Game.Finished =>
-      view(g, "FINISHED", g.hostId, g.sheets, g.lastAction)
-    case g: Game.Cancelled =>
-      view(g, "CANCELLED", g.hostId, Map.empty, None)
+    case g: Game.Lobby      => view(g, "LOBBY", g.hostId)
+    case g: Game.InProgress => view(g, "IN_PROGRESS", g.hostId)
+    case g: Game.Finished   => view(g, "FINISHED", g.hostId)
+    case g: Game.Cancelled  => view(g, "CANCELLED", g.hostId)
 
-  private def view(
-      game: Game,
-      status: String,
-      host: PlayerId,
-      sheets: Map[PlayerId, ScoreSheet],
-      last: Option[LastAction],
-  ): GameView =
+  private def view(game: Game, status: String, host: PlayerId): GameView =
     GameView(
       id = game.id.value,
       joinCode = game.joinCode.value,
@@ -96,9 +86,12 @@ object GameView:
       hostId = host.value,
       players = game.players.toList.map(p => PlayerView(p.id.value, p.name.value)),
       currentPlayerId = game.currentPlayer.map(_.id.value),
-      sheets = game.players.toList.flatMap(p => sheets.get(p.id).map(sheetView(p.id, _))),
-      lastAction = last.map(lastView),
+      sheets = game.play.toList.flatMap(sheetViews),
+      lastAction = game.play.flatMap(_.latest).map(lastView),
     )
+
+  private def sheetViews(play: Play): List[SheetView] =
+    play.players.toList.map(p => sheetView(p.id, play.board.sheetOf(p.id)))
 
   private def sheetView(id: PlayerId, sheet: ScoreSheet): SheetView =
     SheetView(
@@ -111,7 +104,7 @@ object GameView:
       total = sheet.total,
     )
 
-  private def lastView(last: LastAction): LastActionView =
+  private def lastView(last: Move): LastActionView =
     last.action match
       case Action.Scored(category, points) =>
         LastActionView(

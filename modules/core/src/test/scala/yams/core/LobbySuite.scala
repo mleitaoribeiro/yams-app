@@ -40,14 +40,14 @@ class LobbySuite extends FunSuite:
     val game = joined("Ana")
     assertEquals(game.start(PlayerId(new UUID(0L, 1L))), Left(DomainError.NotHost))
 
-  test("start creates one empty sheet per player with current == 0"):
+  test("start gives every player an empty sheet and the host the first turn"):
     val game = joined("Ana", "Rui")
     ok(game.start(host.id)) match
       case g: Game.InProgress =>
-        assertEquals(g.current, 0)
-        assertEquals(g.sheets.keySet, g.players.map(_.id).toSet)
-        assert(g.sheets.values.forall(_ == ScoreSheet.empty))
-        assertEquals(g.lastAction, None)
+        val ids = g.play.players.map(_.id)
+        assertEquals(g.play.board, Board(ids.map(_ -> ScoreSheet.empty).toMap, Turn(1, Set.empty, host.id)))
+        assertEquals(g.play.moves, Vector.empty)
+        assertEquals(g.play.nextMove, 1)
       case other => fail(s"expected InProgress, got $other")
 
   test("start twice is GameAlreadyStarted"):

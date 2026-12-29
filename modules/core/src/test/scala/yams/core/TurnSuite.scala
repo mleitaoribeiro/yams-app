@@ -1,61 +1,32 @@
 package yams.core
 
-import java.util.UUID
 import munit.ScalaCheckSuite
 import org.scalacheck.Gen
 import org.scalacheck.Prop.forAll
 
-class TurnSuite extends ScalaCheckSuite:
-
-  private def ok[A](e: Either[DomainError, A]): A = e.fold(err => fail(s"unexpected: $err"), identity)
-
-  private def player(n: Int): Player =
-    Player(PlayerId(new UUID(0L, n.toLong)), ok(PlayerName.parse(s"P$n")))
-
-  private val gameId = GameId(new UUID(1L, 1L))
-  private val code   = ok(JoinCode.parse("K7P2QX"))
-
-  private def lobbyOf(n: Int): Game = (1 until n).foldLeft[Game](Game.create(gameId, code, player(0)))(
-    (g, i) => ok(g.join(player(i)))
-  )
-
-  private def started(n: Int): Game = ok(lobbyOf(n).start(player(0).id))
-
-  private val a = player(0)
-  private val b = player(1)
-  private val c = player(2)
+class TurnSuite extends ScalaCheckSuite, GameFixtures:
 
   private def pts(cat: Category, n: Int): Points = ok(Points.validate(cat, n))
 
-  private def sheetOf(entries: (Category, Int)*): ScoreSheet =
+  private def sheetWith(entries: (Category, Int)*): ScoreSheet =
     entries.foldLeft(ScoreSheet.empty)((s, e) => ok(s.fill(e._1, pts(e._1, e._2))))
 
-  private def sheetOf(total: Int): ScoreSheet = total match
-    case 120 => sheetOf(Category.Yams -> 50, Category.Chance -> 30, Category.LargeStraight -> 40)
+  private def sheetWorth(total: Int): ScoreSheet = total match
+    case 120 => sheetWith(Category.Yams -> 50, Category.Chance -> 30, Category.LargeStraight -> 40)
     case 150 =>
-      sheetOf(
+      sheetWith(
         Category.Yams          -> 50,
         Category.Chance        -> 30,
         Category.LargeStraight -> 40,
         Category.SmallStraight -> 30,
       )
-    case _ => sheetOf(Category.Yams -> 50, Category.LargeStraight -> 40)
+    case _ => sheetWith(Category.Yams -> 50, Category.LargeStraight -> 40)
 
   private def finishedWith(totals: List[Int]): Game =
     val players = totals.zipWithIndex.map((_, i) => player(i)).toVector
-    Game.Finished(
-      gameId,
-      code,
-      a.id,
-      players,
-      players.zip(totals).map((p, t) => p.id -> sheetOf(t)).toMap,
-      None,
-    )
-
-  private def sheetOf(game: Game, p: Player): ScoreSheet = game match
-    case g: Game.InProgress                => g.sheets.getOrElse(p.id, ScoreSheet.empty)
-    case g: Game.Finished                  => g.sheets.getOrElse(p.id, ScoreSheet.empty)
-    case _: Game.Lobby | _: Game.Cancelled => ScoreSheet.empty
+    val sheets  = players.zip(totals).map((p, t) => p.id -> sheetWorth(t)).toMap
+    val board   = Board(sheets, Turn(13, players.map(_.id).toSet, a.id))
+    Game.Finished(gameId, code, a.id, Play(players, board, Vector.empty, 1))
 
   test("any player may enter the current player's score"):
     val game  = started(3)
@@ -119,57 +90,57 @@ class TurnSuite extends ScalaCheckSuite:
     assertEquals(sheetOf(after, a).get(Category.Chance).map(_.value), Some(0))
     assertEquals(after.currentPlayer, Some(b))
 
-  test("lastAction records who entered it"):
-    val after = ok(started(3).score(c.id, a.id, Category.Sixes, 18))
-    after match
-      case g: Game.InProgress =>
-        val last = g.lastAction.getOrElse(fail("no lastAction"))
-        assertEquals(last.enteredBy, c.id)
-        assertEquals(last.player, a.id)
-        assertEquals(last.action, Action.Scored(Category.Sixes, pts(Category.Sixes, 18)))
-        assertEquals(last.before.lastAction, None)
-        assertEquals(last.before.current, 0)
-        assertEquals(last.before.sheets.get(a.id), Some(ScoreSheet.empty))
-      case other => fail(s"expected InProgress, got $other")
+  test("a move records who entered it and the board before it"):
+    val before = started(3)
+    val after  = ok(before.score(c.id, a.id, Category.Sixes, 18))
+    val move   = after.play.flatMap(_.latest).getOrElse(fail("no move"))
+    assertEquals(move.number, 1)
+    assertEquals(move.enteredBy, c.id)
+    assertEquals(move.player, a.id)
+    assertEquals(move.action, Action.Scored(Category.Sixes, pts(Category.Sixes, 18)))
+    assertEquals(Some(move.before), before.play.map(_.board))
 
   test("the turn wraps around to the first player"):
     val g1 = ok(started(2).score(a.id, a.id, Category.Ones, 1))
     val g2 = ok(g1.score(b.id, b.id, Category.Ones, 2))
     assertEquals(g2.currentPlayer, Some(a))
+    assertEquals(g2.play.map(_.board.turn), Some(Turn(2, Set.empty, a.id)))
 
   test("currentPlayer is None outside InProgress"):
     assertEquals(lobbyOf(2).currentPlayer, None)
     assertEquals(finishedWith(List(120, 150)).currentPlayer, None)
 
-  private def playOut(n: Int, choices: List[Int]): (Game, Int) =
-    choices.grouped(2).foldLeft((started(n), 0)):
-      case ((g, count), pair) =>
-        g.currentPlayer.fold((g, count)): cur =>
+  // The last value says whether every turn went round the table in seat order, round after round.
+  private def playOut(n: Int, choices: List[Int]): (Game, Int, Boolean) =
+    choices.grouped(2).foldLeft((started(n), 0, true)):
+      case ((g, count, inOrder), pair) =>
+        g.currentPlayer.fold((g, count, inOrder)): cur =>
           val empty = sheetOf(g, cur).emptyCategories
           val cat   = empty.lift(pair.headOption.getOrElse(0) % empty.size.max(1)).getOrElse(Category.Chance)
           val vals  = Points.allowed(cat).toList.sorted
           val value = vals.lift(pair.lastOption.getOrElse(0) % vals.size).getOrElse(0)
-          (ok(g.score(cur.id, cur.id, cat, value)), count + 1)
+          val turn  = g.play.map(_.board.turn)
+          val due   = cur == player(count % n) && turn.map(_.round).contains(count / n + 1)
+          (ok(g.score(cur.id, cur.id, cat, value)), count + 1, inOrder && due)
 
   property("a game finishes after exactly 13 actions per player"):
     forAll(Gen.choose(1, 4), Gen.listOfN(13 * 4 * 2, Gen.choose(0, 1000))): (n, choices) =>
-      val (game, count) = playOut(n, choices.take(13 * n * 2))
-      count == 13 * n &&
+      val (game, count, inOrder) = playOut(n, choices.take(13 * n * 2))
+      inOrder && count == 13 * n &&
       (game match
         case _: Game.Finished                                       => true
         case _: Game.InProgress | _: Game.Lobby | _: Game.Cancelled => false)
 
   test("a 2-player game finishes after exactly 26 actions"):
-    val (game, count) = playOut(2, List.fill(52)(0))
+    val (game, count, _) = playOut(2, List.fill(52)(0))
     assertEquals(count, 26)
     game match
       case _: Game.Finished                                       => ()
       case _: Game.InProgress | _: Game.Lobby | _: Game.Cancelled => fail("expected Finished")
 
-  test("the last action finishes the game and keeps lastAction for undo"):
-    val (game, _) = playOut(1, List.fill(26)(0))
-    game match
-      case g: Game.Finished => assert(g.lastAction.isDefined)
+  test("the last action finishes the game and keeps every move for undo"):
+    playFull(started(1)) match
+      case g: Game.Finished => assertEquals(g.play.moves.size, 13)
       case other            => fail(s"expected Finished, got $other")
 
   test("ranking orders by total with shared places"):

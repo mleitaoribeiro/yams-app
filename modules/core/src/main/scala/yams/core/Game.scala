@@ -6,28 +6,13 @@ package yams.core
  */
 enum Game:
   /** Waiting for players; only the host can start it. */
-  case Lobby(id: GameId, joinCode: JoinCode, host: Player, guests: Vector[Player])
+  case Lobby(id: GameId, joinCode: JoinCode, hostId: PlayerId, players: Vector[Player])
 
-  /** Being played; `current` indexes the player whose turn it is in `players`. */
-  case InProgress(
-      id: GameId,
-      joinCode: JoinCode,
-      hostId: PlayerId,
-      players: Vector[Player],
-      sheets: Map[PlayerId, ScoreSheet],
-      current: Int,
-      lastAction: Option[LastAction],
-  )
+  /** Being played. */
+  case InProgress(id: GameId, joinCode: JoinCode, hostId: PlayerId, play: Play)
 
   /** Every sheet is complete. */
-  case Finished(
-      id: GameId,
-      joinCode: JoinCode,
-      hostId: PlayerId,
-      players: Vector[Player],
-      sheets: Map[PlayerId, ScoreSheet],
-      lastAction: Option[LastAction],
-  )
+  case Finished(id: GameId, joinCode: JoinCode, hostId: PlayerId, play: Play)
 
   /**
    * Called off by the host before it finished; nothing more can happen, and the players are kept for display.
@@ -41,7 +26,8 @@ object Game:
   val MaxPlayers: Int = 20
 
   /** A new lobby holding only its host. */
-  def create(id: GameId, joinCode: JoinCode, host: Player): Lobby = Lobby(id, joinCode, host, Vector.empty)
+  def create(id: GameId, joinCode: JoinCode, host: Player): Lobby =
+    Lobby(id, joinCode, host.id, Vector(host))
 
   extension (game: Game)
 
@@ -59,12 +45,18 @@ object Game:
       case g: Finished   => g.joinCode
       case g: Cancelled  => g.joinCode
 
-    /** Every player, host first, then in join order. */
+    /** Every player, in seat order: host first, then in join order. */
     def players: Vector[Player] = game match
-      case g: Lobby      => g.host +: g.guests
-      case g: InProgress => g.players
-      case g: Finished   => g.players
+      case g: Lobby      => g.players
+      case g: InProgress => g.play.players
+      case g: Finished   => g.play.players
       case g: Cancelled  => g.players
+
+    /** The board and history; `None` in a lobby and once cancelled. */
+    def play: Option[Play] = game match
+      case g: InProgress           => Some(g.play)
+      case g: Finished             => Some(g.play)
+      case _: Lobby | _: Cancelled => None
 
     /**
      * Adds `p` to a lobby. Fails with `GameAlreadyStarted` once play has begun, `GameFull` at [[MaxPlayers]]
@@ -75,7 +67,7 @@ object Game:
       case g: Lobby =>
         if g.players.exists(_.name.sameAs(p.name)) then Left(DomainError.NameTaken(p.name.value))
         else if g.players.sizeIs >= MaxPlayers then Left(DomainError.GameFull)
-        else Right(g.copy(guests = g.guests :+ p))
+        else Right(g.copy(players = g.players :+ p))
       case _: InProgress | _: Finished => Left(DomainError.GameAlreadyStarted)
       case _: Cancelled                => Left(DomainError.GameCancelled)
 
@@ -87,16 +79,8 @@ object Game:
     def start(by: PlayerId): Either[DomainError, Game] = game match
       case g: Lobby =>
         Either.cond(
-          g.host.id == by,
-          InProgress(
-            g.id,
-            g.joinCode,
-            g.host.id,
-            g.players,
-            g.players.map(_.id -> ScoreSheet.empty).toMap,
-            current = 0,
-            lastAction = None,
-          ),
+          g.hostId == by,
+          InProgress(g.id, g.joinCode, g.hostId, Play.start(g.players, g.hostId)),
           DomainError.NotHost,
         )
       case _: InProgress | _: Finished => Left(DomainError.GameAlreadyStarted)
@@ -108,14 +92,14 @@ object Game:
      * (`UnknownPlayer`), `by` is the host (`NotHost`). A cancelled game accepts no further command.
      */
     def cancel(by: PlayerId): Either[DomainError, Game] = game match
-      case g: Lobby      => cancelBy(by, g.id, g.joinCode, g.host.id, g.players)
-      case g: InProgress => cancelBy(by, g.id, g.joinCode, g.hostId, g.players)
+      case g: Lobby      => cancelBy(by, g.id, g.joinCode, g.hostId, g.players)
+      case g: InProgress => cancelBy(by, g.id, g.joinCode, g.hostId, g.play.players)
       case _: Finished   => Left(DomainError.GameFinished)
       case _: Cancelled  => Left(DomainError.GameCancelled)
 
     /** Whose turn it is; `None` unless the game is in progress. */
     def currentPlayer: Option[Player] = game match
-      case g: InProgress                         => g.players.lift(g.current)
+      case g: InProgress                         => g.play.players.find(_.id == g.play.board.turn.current)
       case _: Lobby | _: Finished | _: Cancelled => None
 
     /**
@@ -129,31 +113,26 @@ object Game:
         category: Category,
         points: Int,
     ): Either[DomainError, Game] =
-      act(by, forPlayer): sheet =>
-        for
-          valid <- Points.validate(category, points)
-          next  <- sheet.fill(category, valid)
-        yield (Action.Scored(category, valid), next)
+      act(_.score(by, forPlayer, category, points))
 
     /**
      * Records a second Yams for `forPlayer`: +50 and `crossOut` set to 0. Same checks and turn handling as
      * [[score]]; fails with `ExtraYamsNotAllowed` when the sheet does not permit it.
      */
     def extraYams(by: PlayerId, forPlayer: PlayerId, crossOut: Category): Either[DomainError, Game] =
-      act(by, forPlayer): sheet =>
-        sheet.applyExtraYams(crossOut).map(next => (Action.ExtraYams(crossOut), next))
+      act(_.extraYams(by, forPlayer, crossOut))
 
     /**
-     * Reverts the most recent action, on behalf of any player `by`; works on a finished game too. `expected`
-     * is the player whose action the sender sees as the most recent, so an undo sent from a stale screen
-     * cannot revert a later action. Checks, in order: started (`GameNotStarted`), not cancelled
-     * (`GameCancelled`), `by` in the game (`UnknownPlayer`), something to undo (`NothingToUndo`), the action
-     * is `expected`'s (`StaleTurn`). The restored game has no `lastAction`, so only one level of undo exists.
+     * Reverts the most recent move, on behalf of any player `by`; works on a finished game too, and can be
+     * repeated back to the start. `expected` is the player whose move the sender sees as the most recent, so
+     * an undo sent from a stale screen cannot revert a later move. Checks, in order: started
+     * (`GameNotStarted`), not cancelled (`GameCancelled`), `by` in the game (`UnknownPlayer`), something to
+     * undo (`NothingToUndo`), the move is `expected`'s (`StaleTurn`).
      */
     def undo(by: PlayerId, expected: PlayerId): Either[DomainError, Game] = game match
       case _: Lobby      => Left(DomainError.GameNotStarted)
-      case g: InProgress => revert(by, expected, g.players, g.lastAction)
-      case g: Finished   => revert(by, expected, g.players, g.lastAction)
+      case g: InProgress => g.play.undo(by, expected).map(settled(g.id, g.joinCode, g.hostId, _))
+      case g: Finished   => g.play.undo(by, expected).map(settled(g.id, g.joinCode, g.hostId, _))
       case _: Cancelled  => Left(DomainError.GameCancelled)
 
     /**
@@ -162,8 +141,8 @@ object Game:
      */
     def ranking: Either[DomainError, List[Standing]] = game match
       case g: Finished =>
-        val totals = g.players.toList
-          .map(p => (p, g.sheets.get(p.id).fold(0)(_.total)))
+        val totals = g.play.players.toList
+          .map(p => (p, g.play.board.sheetOf(p.id).total))
           .sortBy((_, total) => -total)
         Right(totals.map((p, total) => Standing(totals.indexWhere(_._2 == total) + 1, p, total)))
       case _: Lobby | _: InProgress => Left(DomainError.GameNotFinished)
@@ -181,37 +160,15 @@ object Game:
         _ <- Either.cond(by == hostId, (), DomainError.NotHost)
       yield Cancelled(id, joinCode, hostId, players)
 
-    private def revert(
-        by: PlayerId,
-        expected: PlayerId,
-        players: Vector[Player],
-        last: Option[LastAction],
-    ): Either[DomainError, Game] =
-      for
-        _    <- Either.cond(players.exists(_.id == by), (), DomainError.UnknownPlayer)
-        last <- last.toRight(DomainError.NothingToUndo)
-        _    <- Either.cond(last.player == expected, (), DomainError.StaleTurn)
-      yield last.before
-
-    private def act(by: PlayerId, forPlayer: PlayerId)(
-        change: ScoreSheet => Either[DomainError, (Action, ScoreSheet)]
-    ): Either[DomainError, Game] = game match
+    private def act(move: Play => Either[DomainError, Play]): Either[DomainError, Game] = game match
       case _: Lobby      => Left(DomainError.GameNotStarted)
       case _: Finished   => Left(DomainError.GameFinished)
       case _: Cancelled  => Left(DomainError.GameCancelled)
-      case g: InProgress =>
-        for
-          _       <- Either.cond(g.players.exists(_.id == by), (), DomainError.UnknownPlayer)
-          current <- g.players.lift(g.current).toRight(DomainError.UnknownPlayer)
-          _       <- Either.cond(current.id == forPlayer, (), DomainError.StaleTurn)
-          sheet   <- g.sheets.get(forPlayer).toRight(DomainError.UnknownPlayer)
-          result  <- change(sheet)
-        yield advance(g, LastAction(result._1, forPlayer, by, g.copy(lastAction = None)), result._2)
-
-    private def advance(g: InProgress, last: LastAction, sheet: ScoreSheet): Game =
-      val sheets = g.sheets.updated(last.player, sheet)
-      if g.players.forall(p => sheets.get(p.id).exists(_.isComplete)) then
-        Finished(g.id, g.joinCode, g.hostId, g.players, sheets, Some(last))
-      else g.copy(sheets = sheets, current = (g.current + 1) % g.players.size, lastAction = Some(last))
+      case g: InProgress => move(g.play).map(settled(g.id, g.joinCode, g.hostId, _))
   end extension
+
+  /** A started game's status follows from its sheets alone. */
+  private def settled(id: GameId, joinCode: JoinCode, hostId: PlayerId, play: Play): Game =
+    if play.board.isComplete(play.players) then Finished(id, joinCode, hostId, play)
+    else InProgress(id, joinCode, hostId, play)
 end Game

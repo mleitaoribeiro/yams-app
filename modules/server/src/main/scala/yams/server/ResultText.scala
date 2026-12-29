@@ -36,7 +36,7 @@ object ResultText:
     )
 
   private def sheetTable(game: Game.Finished): List[String] =
-    val sheets = game.players.toList.map(p => game.sheets.getOrElse(p.id, ScoreSheet.empty))
+    val sheets = game.players.toList.map(p => game.play.board.sheetOf(p.id))
     val names  = game.players.toList.map(_.name.value)
     val rows   = sheetRows.map((label, cell) => label :: sheets.map(s => cell(s).toString))
     table(Align.Left :: names.map(_ => Align.Right), ("Box" :: names) :: rows)

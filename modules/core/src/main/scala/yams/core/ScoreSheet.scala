@@ -46,8 +46,11 @@ final case class ScoreSheet private (boxes: Map[Category, Points], extraYams: Op
   /** Grand total: upper section, bonus and lower section. */
   def total: Int = upperTotal + bonus + lowerTotal
 
-  /** True once every box is filled (an extra Yams cross-out counts as filled). */
-  def isComplete: Boolean = boxes.sizeIs == Category.values.length
+  /** How many boxes hold a score (an extra Yams cross-out counts as one). */
+  def filled: Int = boxes.size
+
+  /** True once every box is filled. */
+  def isComplete: Boolean = filled == Category.values.length
 
   private def sectionTotal(cs: List[Category]): Int = cs.flatMap(boxes.get).map(_.value).sum
 end ScoreSheet

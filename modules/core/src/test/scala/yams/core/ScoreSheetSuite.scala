@@ -31,6 +31,11 @@ class ScoreSheetSuite extends ScalaCheckSuite:
   test("emptyCategories lists empty boxes in sheet order"):
     assertEquals(ScoreSheet.empty.emptyCategories, Category.values.toList)
 
+  test("filled counts the boxes holding a score, a cross-out included"):
+    assertEquals(ScoreSheet.empty.filled, 0)
+    val extra = filled(Category.Yams -> 50).applyExtraYams(Category.Chance)
+    assertEquals(extra.map(_.filled), Right(2))
+
   test("bonus is 35 when upper total is exactly 63"):
     val sheet = filled(threeOfEachFace*)
     assertEquals(sheet.upperTotal, 63)

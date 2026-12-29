@@ -40,7 +40,7 @@ class LiveRoutesSuite extends CatsEffectSuite:
     yield (ana, bea)
 
   private def isInProgressWith(game: Game, filled: Int): Boolean = game match
-    case g: Game.InProgress => g.sheets.values.count(_.boxes.nonEmpty) >= filled
+    case g: Game.InProgress => g.play.board.sheets.values.count(_.boxes.nonEmpty) >= filled
     case _: Game.Lobby      => false
     case _: Game.Finished   => false
     case _: Game.Cancelled  => false
