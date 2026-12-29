@@ -137,6 +137,9 @@ export const pt = {
   'error.EXTRA_YAMS_NOT_ALLOWED': 'Não podes marcar Yams extra agora.',
   'error.INTERNAL_ERROR': 'Ocorreu um erro no servidor.',
   'error.NETWORK': 'Sem ligação ao servidor.',
+  'error.CORRECTION_NOT_ALLOWED': 'Essa casa não pode ser mudada por causa do Yams extra.',
+  'error.STALE_PLAYERS': 'Os jogadores mudaram entretanto — a folha foi atualizada.',
+  'error.PLAYER_NOT_REMOVABLE': 'Esse jogador já não pode ser removido.',
   'error.unknown': 'Ocorreu um erro.',
 } as const
 

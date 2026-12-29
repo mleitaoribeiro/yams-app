@@ -1,4 +1,4 @@
-import type { Category, GameResult, GameView, Joined } from '../game/types'
+import type { Category, Entry, GameResult, GameView, Joined } from '../game/types'
 
 /** A failed API call. Network failures use `code: 'NETWORK'` and `status: 0`. */
 export class ApiError extends Error {
@@ -72,14 +72,37 @@ export const startGame = (gameId: string, token: string) =>
 export const cancelGame = (gameId: string, token: string) =>
   request<GameView>('POST', `${game(gameId)}/cancel`, token)
 
-export const scoreBox = (gameId: string, token: string, playerId: string, category: Category, points: number) =>
-  request<GameView>('POST', `${game(gameId)}/scores`, token, { playerId, category, points })
+// A turn names the round it was seen in, a catch-up how many boxes were owed.
+const entryFields = ({ playerId, catchUp, seen }: Entry) =>
+  catchUp ? { playerId, catchUp, owed: seen } : { playerId, catchUp, round: seen }
 
-export const extraYams = (gameId: string, token: string, playerId: string, crossOut: Category) =>
-  request<GameView>('POST', `${game(gameId)}/extra-yams`, token, { playerId, crossOut })
+export const scoreBox = (gameId: string, token: string, entry: Entry, category: Category, points: number) =>
+  request<GameView>('POST', `${game(gameId)}/scores`, token, { ...entryFields(entry), category, points })
 
-export const undo = (gameId: string, token: string, playerId: string) =>
-  request<GameView>('POST', `${game(gameId)}/undo`, token, { playerId })
+export const extraYams = (gameId: string, token: string, entry: Entry, crossOut: Category) =>
+  request<GameView>('POST', `${game(gameId)}/extra-yams`, token, { ...entryFields(entry), crossOut })
+
+/** `points` null empties the box; the server refuses a body without the key. */
+export const correct = (
+  gameId: string,
+  token: string,
+  playerId: string,
+  category: Category,
+  seen: number,
+  points: number | null,
+) => request<GameView>('POST', `${game(gameId)}/corrections`, token, { playerId, category, seen, points })
+
+export const rewind = (gameId: string, token: string, to: number, latest: number) =>
+  request<GameView>('POST', `${game(gameId)}/rewind`, token, { to, latest })
+
+export const reorder = (gameId: string, token: string, playerIds: string[], seen: string[]) =>
+  request<GameView>('PUT', `${game(gameId)}/order`, token, { playerIds, seen })
+
+export const addPlayer = (gameId: string, token: string, playerName: string) =>
+  request<GameView>('POST', `${game(gameId)}/players`, token, { playerName })
+
+export const removePlayer = (gameId: string, token: string, playerId: string) =>
+  request<GameView>('DELETE', `${game(gameId)}/players/${encodeURIComponent(playerId)}`, token)
 
 export const getResult = (gameId: string, token: string) =>
   request<GameResult>('GET', `${game(gameId)}/result`, token)

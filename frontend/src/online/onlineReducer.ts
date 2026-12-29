@@ -1,5 +1,6 @@
 import type { ApiError } from '../api/client'
 import type { LiveStatus } from '../api/live'
+import { latestMove } from '../game/rules'
 import type { GameResult, GameView } from '../game/types'
 import { errorKey } from '../i18n/errors'
 import type { Messages } from '../i18n/pt'
@@ -9,6 +10,8 @@ export interface OnlineState {
   session: Session | null
   view: GameView | null
   result: GameResult | null
+  /** The latest move number (0 when none) the held result belongs to; null without a result. */
+  resultFor: number | null
   pending: boolean
   error: { key: keyof Messages; params?: Record<string, string | number> } | null
   live: LiveStatus
@@ -22,7 +25,8 @@ export type OnlineEvent =
   | { type: 'joined'; session: Session }
   /** `settles`: the reply to this phone's own command, which ends its pending state. */
   | { type: 'view'; view: GameView; settles?: boolean }
-  | { type: 'result'; result: GameResult }
+  /** `latest`: the latest move number of the view the result was asked for. */
+  | { type: 'result'; result: GameResult; latest: number }
   | { type: 'pending' }
   /** `background`: a failure of something other than this phone's own command. */
   | { type: 'failed'; error: ApiError; background?: boolean }
@@ -39,6 +43,7 @@ export const initialOnlineState = (session: Session | null): OnlineState => ({
   session,
   view: null,
   result: null,
+  resultFor: null,
   pending: false,
   error: null,
   live: 'connecting',
@@ -63,21 +68,26 @@ export function onlineReducer(s: OnlineState, e: OnlineEvent): OnlineState {
     case 'exit':
     case 'resume':
       return { ...initialOnlineState(e.session) }
-    case 'view':
+    case 'view': {
       // A cancelled game is over for everyone: forget it, and remember why we are back on Home.
       if (e.view.status === 'CANCELLED') {
         if (s.session === null || e.view.id !== s.session.gameId) return s
         return { ...initialOnlineState(null), cancelled: e.view.hostId === s.session.playerId ? 'own' : 'host' }
       }
-      // A view that is no longer finished (undo) makes the stored result stale.
+      // A reopened game has no ranking. A finished one that changed keeps the old one until the next arrives.
+      const finished = e.view.status === 'FINISHED'
       return {
         ...s,
         view: e.view,
         pending: e.settles === true ? false : s.pending,
-        result: e.view.status === 'FINISHED' ? s.result : null,
+        result: finished ? s.result : null,
+        resultFor: finished ? s.resultFor : null,
       }
+    }
     case 'result':
-      return { ...s, result: e.result }
+      // A slow reply for an older state of the game must not replace a newer one.
+      if (s.view?.status !== 'FINISHED' || latestMove(s.view) !== e.latest) return s
+      return { ...s, result: e.result, resultFor: e.latest }
     case 'pending':
       return { ...s, pending: true, error: null }
     case 'failed':

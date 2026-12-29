@@ -2,8 +2,12 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import type { GameActions } from '../game/actions'
 import type { Category, Entry, GameResult, GameView } from '../game/types'
 import {
+  addPlayerLocal,
+  correctLocal,
   extraYamsLocal,
   newLocalGame,
+  removePlayerLocal,
+  reorderLocal,
   rewindLocal,
   scoreLocal,
   type EngineError,
@@ -47,18 +51,6 @@ function persist(game: LocalGame | null): void {
   }
 }
 
-/** The turn of whoever is current. */
-const turnEntry = ({ board }: LocalGame): Entry => ({
-  playerId: board.turn.current,
-  catchUp: false,
-  seen: board.turn.round,
-})
-
-function undoLatest(g: LocalGame): Outcome {
-  const latest = g.moves.at(-1)?.move.number ?? 0
-  return rewindLocal(g, latest, latest)
-}
-
 /** Offline game on one phone: the local engine plus a save in localStorage after every change. */
 export function useOfflineGame(): OfflineGame {
   const [game, setGame] = useState<LocalGame | null>(load)
@@ -92,9 +84,16 @@ export function useOfflineGame(): OfflineGame {
 
   const actions = useMemo<GameActions>(
     () => ({
-      score: (category: Category, points: number) => apply((g) => scoreLocal(g, turnEntry(g), category, points), category),
-      extraYams: (crossOut: Category) => apply((g) => extraYamsLocal(g, turnEntry(g), crossOut), crossOut),
-      undo: () => apply(undoLatest),
+      score: (entry: Entry, category: Category, points: number) =>
+        apply((g) => scoreLocal(g, entry, category, points), category),
+      extraYams: (entry: Entry, crossOut: Category) =>
+        apply((g) => extraYamsLocal(g, entry, crossOut), crossOut),
+      correct: (playerId: string, category: Category, seen: number, points: number | null) =>
+        apply((g) => correctLocal(g, playerId, category, seen, points), category),
+      rewind: (to: number, latest: number) => apply((g) => rewindLocal(g, to, latest)),
+      reorder: (playerIds: string[], seen: string[]) => apply((g) => reorderLocal(g, playerIds, seen)),
+      addPlayer: (name: string) => apply((g) => addPlayerLocal(g, name)),
+      removePlayer: (playerId: string) => apply((g) => removePlayerLocal(g, playerId)),
       pending: false,
     }),
     [apply],

@@ -9,7 +9,7 @@ import { Toast } from '../components/Toast'
 import { UndoControl } from '../components/UndoControl'
 import type { GameActions } from '../game/actions'
 import { canExtraYams, emptyCategories } from '../game/rules'
-import type { Category, GameView } from '../game/types'
+import type { Category, Entry, GameView } from '../game/types'
 import { useT } from '../i18n/I18n'
 
 interface Props {
@@ -48,7 +48,7 @@ export function Game({ view, actions, me, code, live, error, onDismissError, onE
     dialog: null,
     context: { turn: null },
   })
-  const now: Context = { turn: view.currentPlayerId ?? null }
+  const now: Context = { turn: `${view.currentPlayerId}/${view.round}` }
   const stale = opened.dialog !== null && opened.context.turn !== now.turn
   const dialog = stale ? null : opened.dialog
   const open = (next: Dialog) => setOpened({ dialog: next, context: now })
@@ -67,6 +67,11 @@ export function Game({ view, actions, me, code, live, error, onDismissError, onE
         ? t('game.yourTurn')
         : t('game.turnOf', { name: current.name })
   const lastLine = lastActionText(t, view)
+  // What a score entered now names as seen: this player's turn in this round.
+  const entry: Entry | null =
+    current === undefined || view.round === null
+      ? null
+      : { playerId: current.id, catchUp: false, seen: view.round }
 
   // The sheet closes whether the command succeeded or not; failures reach the user via `error`.
   const run = (command: Promise<void>) => {
@@ -108,21 +113,21 @@ export function Game({ view, actions, me, code, live, error, onDismissError, onE
       {onCancel && (
         <CancelGame className="game-cancel" disabled={actions.pending} onCancel={onCancel} />
       )}
-      {dialog?.kind === 'entry' && current && (
+      {dialog?.kind === 'entry' && current && entry && (
         <ScoreEntrySheet
           playerName={current.name}
           category={dialog.category}
           pending={actions.pending}
-          onSubmit={(points) => run(actions.score(dialog.category, points))}
+          onSubmit={(points) => run(actions.score(entry, dialog.category, points))}
           onClose={close}
         />
       )}
-      {dialog?.kind === 'extra' && current && currentSheet && (
+      {dialog?.kind === 'extra' && current && currentSheet && entry && (
         <ExtraYamsSheet
           playerName={current.name}
           options={emptyCategories(currentSheet)}
           pending={actions.pending}
-          onConfirm={(crossOut) => run(actions.extraYams(crossOut))}
+          onConfirm={(crossOut) => run(actions.extraYams(entry, crossOut))}
           onClose={close}
         />
       )}

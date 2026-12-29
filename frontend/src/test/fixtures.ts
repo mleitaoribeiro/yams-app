@@ -1,4 +1,4 @@
-import type { GameResult, GameView, SheetView } from '../game/types'
+import type { GameResult, GameView, Move, SheetView } from '../game/types'
 
 const ANA = 'p-ana'
 const BRUNO = 'p-bruno'
@@ -22,6 +22,11 @@ const emptySheet = (playerId: string): SheetView => ({
 })
 
 const base = { id: 'g-1', joinCode: 'K7Q2MX', hostId: ANA, moves: [] }
+
+/** A history whose latest move is numbered `number`. */
+export const movesUpTo = (number: number): Move[] => [
+  { number, type: 'SCORED', playerId: ANA, enteredBy: ANA, category: 'CHANCE', points: 22 },
+]
 
 export function lobbyView(): GameView {
   return { ...base, status: 'LOBBY', players, currentPlayerId: null, sheets: [], lastAction: null, round: null }

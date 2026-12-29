@@ -2,11 +2,20 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
 import * as api from '../api/client'
 import { connectLive } from '../api/live'
 import type { GameActions } from '../game/actions'
-import type { Category, GameView, Joined } from '../game/types'
+import { latestMove } from '../game/rules'
+import type { Category, Entry, GameView, Joined } from '../game/types'
 import { clearSession, loadSession, saveSession, type Session } from '../session'
 import { initialOnlineState, onlineReducer, type OnlineState } from './onlineReducer'
 
 const GONE_CODES = ['UNKNOWN_GAME', 'UNKNOWN_PLAYER', 'UNAUTHORIZED']
+// A command refused with one of these came from an out of date screen (or a game the host cancelled).
+const RELOAD_CODES = [
+  'STALE_TURN',
+  'STALE_PLAYERS',
+  'PLAYER_NOT_REMOVABLE',
+  'CATEGORY_ALREADY_FILLED',
+  'GAME_CANCELLED',
+]
 
 export interface OnlineGame {
   state: OnlineState
@@ -91,19 +100,21 @@ export function useOnlineGame(): OnlineGame {
     }
   }, [gameId, playerId, playerToken, left, applyView, goneIfMissing])
 
-  // Fetch the result while the game is finished and none is held. A failed fetch is tried again on
-  // reconnect (`live` goes back to 'open') and on every new pushed view (`view` is a new object).
+  // Fetch the result while the game is finished and the one held is missing or older than the latest move.
+  // A failed fetch is tried again on reconnect (`live` goes back to 'open') and on every new pushed view
+  // (`view` is a new object).
   const view = state.view
   const isFinished = view?.status === 'FINISHED'
-  const hasResult = state.result !== null
+  const latest = view === null ? 0 : latestMove(view)
+  const isCurrent = state.resultFor === latest
   const { live } = state
   useEffect(() => {
-    if (!isFinished || hasResult || gameId === undefined || playerToken === undefined) return
+    if (!isFinished || isCurrent || gameId === undefined || playerToken === undefined) return
     let active = true
     api
       .getResult(gameId, playerToken)
       .then((result) => {
-        if (active) dispatch({ type: 'result', result })
+        if (active) dispatch({ type: 'result', result, latest })
       })
       .catch((e: unknown) => {
         if (active && e instanceof api.ApiError) dispatch({ type: 'failed', error: e, background: true })
@@ -111,7 +122,7 @@ export function useOnlineGame(): OnlineGame {
     return () => {
       active = false
     }
-  }, [isFinished, hasResult, gameId, playerToken, live, view])
+  }, [isFinished, isCurrent, latest, gameId, playerToken, live, view])
 
   const failure = (e: unknown): api.ApiError => (e instanceof api.ApiError ? e : new api.ApiError('UNKNOWN', 0))
 
@@ -127,8 +138,7 @@ export function useOnlineGame(): OnlineGame {
       } catch (e) {
         const error = failure(e)
         dispatch({ type: 'failed', error })
-        // The screen is out of date: either the turn moved on, or the host cancelled the game meanwhile.
-        if (error.code === 'STALE_TURN' || error.code === 'GAME_CANCELLED') {
+        if (RELOAD_CODES.includes(error.code)) {
           const started = viewSeq.current
           try {
             const view = await api.getGame(s.gameId, s.playerToken)
@@ -161,26 +171,20 @@ export function useOnlineGame(): OnlineGame {
   const start = useCallback(() => run((s) => api.startGame(s.gameId, s.playerToken)), [run])
   const cancel = useCallback(() => run((s) => api.cancelGame(s.gameId, s.playerToken)), [run])
 
-  // Commands name what this phone sees, so the server can refuse a stale screen (STALE_TURN).
-  // Without that on screen there is nothing to name: do nothing.
   const actions = useMemo<GameActions>(
     () => ({
       pending: state.pending,
-      score: async (category: Category, points: number) => {
-        const current = stateRef.current.view?.currentPlayerId
-        if (current == null) return
-        await run((s) => api.scoreBox(s.gameId, s.playerToken, current, category, points))
-      },
-      extraYams: async (crossOut: Category) => {
-        const current = stateRef.current.view?.currentPlayerId
-        if (current == null) return
-        await run((s) => api.extraYams(s.gameId, s.playerToken, current, crossOut))
-      },
-      undo: async () => {
-        const last = stateRef.current.view?.lastAction?.playerId
-        if (last == null) return
-        await run((s) => api.undo(s.gameId, s.playerToken, last))
-      },
+      score: (entry: Entry, category: Category, points: number) =>
+        run((s) => api.scoreBox(s.gameId, s.playerToken, entry, category, points)),
+      extraYams: (entry: Entry, crossOut: Category) =>
+        run((s) => api.extraYams(s.gameId, s.playerToken, entry, crossOut)),
+      correct: (playerId: string, category: Category, seen: number, points: number | null) =>
+        run((s) => api.correct(s.gameId, s.playerToken, playerId, category, seen, points)),
+      rewind: (to: number, latest: number) => run((s) => api.rewind(s.gameId, s.playerToken, to, latest)),
+      reorder: (playerIds: string[], seen: string[]) =>
+        run((s) => api.reorder(s.gameId, s.playerToken, playerIds, seen)),
+      addPlayer: (name: string) => run((s) => api.addPlayer(s.gameId, s.playerToken, name)),
+      removePlayer: (playerId: string) => run((s) => api.removePlayer(s.gameId, s.playerToken, playerId)),
     }),
     [state.pending, run],
   )

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameActions } from '../game/actions'
 import type { GameView } from '../game/types'
 import { I18nProvider } from '../i18n/I18n'
-import { finishedView, resultWithTie } from '../test/fixtures'
+import { finishedView, movesUpTo, resultWithTie } from '../test/fixtures'
 import { Result } from './Result'
 
 beforeEach(() => {
@@ -13,12 +13,17 @@ beforeEach(() => {
 const fakeActions = (): GameActions => ({
   score: vi.fn().mockResolvedValue(undefined),
   extraYams: vi.fn().mockResolvedValue(undefined),
-  undo: vi.fn().mockResolvedValue(undefined),
+  correct: vi.fn().mockResolvedValue(undefined),
+  rewind: vi.fn().mockResolvedValue(undefined),
+  reorder: vi.fn().mockResolvedValue(undefined),
+  addPlayer: vi.fn().mockResolvedValue(undefined),
+  removePlayer: vi.fn().mockResolvedValue(undefined),
   pending: false,
 })
 
 const withLast = (): GameView => ({
   ...finishedView(),
+  moves: movesUpTo(5),
   lastAction: { type: 'SCORED', playerId: 'p-ana', enteredBy: 'p-ana', category: 'CHANCE', points: 22 },
 })
 
@@ -52,7 +57,7 @@ describe('Result', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Anular' }))
     const dialog = screen.getByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Anular' }))
-    expect(actions.undo).toHaveBeenCalledTimes(1)
+    expect(actions.rewind).toHaveBeenCalledWith(5, 5)
   })
 
   it('disables Anular when there is nothing to undo', () => {

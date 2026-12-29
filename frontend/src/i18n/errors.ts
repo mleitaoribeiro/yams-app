@@ -25,6 +25,9 @@ const KEYS: Record<string, keyof Messages> = {
   EXTRA_YAMS_NOT_ALLOWED: 'error.EXTRA_YAMS_NOT_ALLOWED',
   INTERNAL_ERROR: 'error.INTERNAL_ERROR',
   NETWORK: 'error.NETWORK',
+  CORRECTION_NOT_ALLOWED: 'error.CORRECTION_NOT_ALLOWED',
+  STALE_PLAYERS: 'error.STALE_PLAYERS',
+  PLAYER_NOT_REMOVABLE: 'error.PLAYER_NOT_REMOVABLE',
 }
 
 /** The message key for a backend error code (or `NETWORK`); unknown codes get a generic message. */

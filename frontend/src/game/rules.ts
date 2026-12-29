@@ -1,4 +1,4 @@
-import { CATEGORIES, UPPER, type Category, type SheetView } from './types'
+import { CATEGORIES, UPPER, type Category, type GameView, type SheetView } from './types'
 
 const UPPER_FACE: Partial<Record<Category, number>> = {
   ONES: 1,
@@ -53,4 +53,9 @@ export function emptyCategories(sheet: SheetView): Category[] {
 /** Extra Yams needs Yams = 50, none used yet, and another empty box to cross out. */
 export function canExtraYams(sheet: SheetView): boolean {
   return sheet.boxes.YAMS === 50 && sheet.extraYams === null && emptyCategories(sheet).length > 0
+}
+
+/** The number of the newest move, or 0 when there is none; move numbers start at 1. */
+export function latestMove(view: GameView): number {
+  return view.moves.at(-1)?.number ?? 0
 }

@@ -139,5 +139,8 @@ export const en: Messages = {
   'error.EXTRA_YAMS_NOT_ALLOWED': 'You cannot score an Extra Yams now.',
   'error.INTERNAL_ERROR': 'A server error occurred.',
   'error.NETWORK': 'No connection to the server.',
+  'error.CORRECTION_NOT_ALLOWED': 'That box cannot be changed because of the extra Yams.',
+  'error.STALE_PLAYERS': 'The players changed meanwhile — the sheet was updated.',
+  'error.PLAYER_NOT_REMOVABLE': 'That player can no longer be removed.',
   'error.unknown': 'Something went wrong.',
 }

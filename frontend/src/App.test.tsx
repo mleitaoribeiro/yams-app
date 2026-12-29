@@ -18,7 +18,11 @@ vi.mock('./api/client', async (importOriginal) => {
     cancelGame: vi.fn(),
     scoreBox: vi.fn(),
     extraYams: vi.fn(),
-    undo: vi.fn(),
+    correct: vi.fn(),
+    rewind: vi.fn(),
+    reorder: vi.fn(),
+    addPlayer: vi.fn(),
+    removePlayer: vi.fn(),
     getResult: vi.fn(),
   }
 })

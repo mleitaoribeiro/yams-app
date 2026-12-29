@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../api/client'
-import { cancelledView, finishedView, inProgressView, resultWithTie } from '../test/fixtures'
+import { cancelledView, finishedView, inProgressView, movesUpTo, resultWithTie } from '../test/fixtures'
 import { initialOnlineState, onlineReducer } from './onlineReducer'
 
 const session = { gameId: 'g-1', playerId: 'p-ana', playerToken: 'tok' }
@@ -16,17 +16,40 @@ describe('onlineReducer', () => {
     expect(settled.pending).toBe(false)
   })
 
-  it('drops a stored result when the view is no longer finished', () => {
+  const finishedAt = (latest: number) => ({ ...finishedView(), moves: movesUpTo(latest) })
+  const holding = (latest: number) => {
+    const s = onlineReducer(initialOnlineState(session), { type: 'view', view: finishedAt(latest) })
+    return onlineReducer(s, { type: 'result', result: resultWithTie(), latest })
+  }
+
+  it('remembers which move the result belongs to, 0 when there is none', () => {
+    expect(holding(5).resultFor).toBe(5)
     let s = onlineReducer(initialOnlineState(session), { type: 'view', view: finishedView() })
-    s = onlineReducer(s, { type: 'result', result: resultWithTie() })
+    s = onlineReducer(s, { type: 'result', result: resultWithTie(), latest: 0 })
+    expect(s.resultFor).toBe(0)
     expect(s.result).not.toBeNull()
-    s = onlineReducer(s, { type: 'view', view: inProgressView() })
+  })
+
+  it('keeps the old result when the finished game changes', () => {
+    const s = onlineReducer(holding(5), { type: 'view', view: finishedAt(6) })
+    expect(s.result).toEqual(resultWithTie())
+    expect(s.resultFor).toBe(5)
+  })
+
+  it('ignores a result that belongs to an older state', () => {
+    const s = onlineReducer(holding(5), { type: 'view', view: finishedAt(6) })
+    const late = { ...resultWithTie(), standings: [] }
+    expect(onlineReducer(s, { type: 'result', result: late, latest: 4 })).toBe(s)
+  })
+
+  it('drops a stored result when the view is no longer finished', () => {
+    const s = onlineReducer(holding(5), { type: 'view', view: inProgressView() })
     expect(s.result).toBeNull()
+    expect(s.resultFor).toBeNull()
   })
 
   it('keeps the result while the view stays finished', () => {
-    let s = onlineReducer(initialOnlineState(session), { type: 'result', result: resultWithTie() })
-    s = onlineReducer(s, { type: 'view', view: finishedView() })
+    const s = onlineReducer(holding(5), { type: 'view', view: finishedAt(5) })
     expect(s.result).not.toBeNull()
   })
 
@@ -76,7 +99,7 @@ describe('onlineReducer', () => {
 
   it('exit keeps the session, marked left, and drops the view and result', () => {
     let s = onlineReducer(initialOnlineState(session), { type: 'view', view: finishedView() })
-    s = onlineReducer(s, { type: 'result', result: resultWithTie() })
+    s = onlineReducer(s, { type: 'result', result: resultWithTie(), latest: 0 })
     const left = { ...session, joinCode: 'K7Q2MX', left: true }
     s = onlineReducer(s, { type: 'exit', session: left })
     expect(s).toEqual(initialOnlineState(left))
