@@ -5,7 +5,15 @@ import * as api from './api/client'
 import App from './App'
 import { I18nProvider } from './i18n/I18n'
 import { FakeSocket } from './test/fakeSocket'
-import { cancelledView, finishedView, inProgressView, lobbyView, resultWithTie } from './test/fixtures'
+import {
+  cancelledView,
+  finishedView,
+  inProgressView,
+  lobbyView,
+  movesUpTo,
+  patchSheet,
+  resultWithTie,
+} from './test/fixtures'
 
 vi.mock('./api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/client')>()
@@ -426,4 +434,42 @@ test('dismissing the cancelled message closes it, and joining another game start
   await screen.findByText('O anfitrião cancelou o jogo.')
   await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
   expect(screen.queryByText('O anfitrião cancelou o jogo.')).toBeNull()
+})
+
+test('a correction after the end keeps the old ranking until the new one arrives', async () => {
+  localStorage.setItem('yams.session', JSON.stringify(stored))
+  const finished = patchSheet(finishedView(), 'p-ana', { boxes: { CHANCE: 22 } })
+  m.getGame.mockResolvedValue(finished)
+  m.getResult.mockResolvedValueOnce(resultWithTie()).mockReturnValue(new Promise(() => {}))
+  m.correct.mockResolvedValue({
+    ...patchSheet(finished, 'p-ana', { boxes: { CHANCE: 12 }, total: 245 }),
+    moves: movesUpTo(2),
+  })
+  renderApp()
+  await screen.findByRole('heading', { name: 'Resultado' })
+  await userEvent.click(screen.getByRole('button', { name: 'Corrigir Chance — Ana' }))
+  await userEvent.type(screen.getByRole('textbox'), '12')
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  expect(m.correct).toHaveBeenCalledWith('g-1', 'tok', 'p-ana', 'CHANCE', 22, 12)
+  expect(await screen.findByRole('button', { name: 'Corrigir Chance — Ana' })).toHaveTextContent('12')
+  expect(screen.getByRole('heading', { name: 'Resultado' })).toBeInTheDocument()
+  expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Bruno241')
+  expect(m.getResult).toHaveBeenCalledTimes(2)
+})
+
+test('offline: deleting a box of a finished game reopens it, and refilling it finishes it again', async () => {
+  renderApp()
+  await startOffline(['Ana'])
+  for (let i = 0; i < 13; i++) {
+    await userEvent.click(screen.getAllByRole('button', { name: /^Marcar/ })[0] as HTMLElement)
+    await userEvent.click(screen.getByRole('button', { name: 'Riscar (0)' }))
+  }
+  await userEvent.click(await screen.findByRole('button', { name: 'Corrigir Chance — Ana' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Apagar' }))
+  expect(await screen.findByText('Vez de Ana')).toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Marcar Chance — Ana' }))
+  await userEvent.type(screen.getByRole('textbox'), '22')
+  await userEvent.click(screen.getByRole('button', { name: 'Marcar 22' }))
+  expect(await screen.findByRole('heading', { name: 'Resultado' })).toBeInTheDocument()
 })

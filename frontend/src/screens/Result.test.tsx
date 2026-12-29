@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameActions } from '../game/actions'
 import type { GameView } from '../game/types'
 import { I18nProvider } from '../i18n/I18n'
-import { finishedView, movesUpTo, resultWithTie } from '../test/fixtures'
+import { finishedView, movesUpTo, patchSheet, resultWithTie } from '../test/fixtures'
 import { Result } from './Result'
 
 beforeEach(() => {
@@ -46,10 +46,23 @@ describe('Result', () => {
     expect(within(rows[0]!).getByText('Bruno')).toBeTruthy()
   })
 
-  it('shows a read-only grid', () => {
+  it('offers no plus', () => {
     setup()
     expect(screen.queryAllByText('＋')).toHaveLength(0)
-    expect(screen.getByRole('table')).toBeTruthy()
+  })
+
+  // The fetched ranking can be older than the game on screen.
+  it('draws the final sheet from the live game, not from the ranking', () => {
+    setup(patchSheet(withLast(), 'p-ana', { total: 199 }))
+    const totals = screen.getByRole('row', { name: /^Total/ })
+    expect(totals).toHaveTextContent('199170140')
+  })
+
+  it('corrects a box', () => {
+    const { actions } = setup(patchSheet(withLast(), 'p-bruno', { boxes: { CHANCE: 22 } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Corrigir Chance — Bruno' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar' }))
+    expect(actions.correct).toHaveBeenCalledWith('p-bruno', 'CHANCE', 22, null)
   })
 
   it('asks before undoing, then undoes', () => {

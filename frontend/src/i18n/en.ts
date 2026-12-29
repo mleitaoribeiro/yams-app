@@ -72,6 +72,9 @@ export const en: Messages = {
   'game.extraYams': 'Extra Yams',
   'game.pending': '—',
   'game.addLabel': 'Score {category} — {name}',
+  'game.correctLabel': 'Correct {category} — {name}',
+  'game.owedOne': '1 behind',
+  'game.owedMany': '{n} behind',
 
   'last.scored': '{player} · {category}: {points}',
   'last.crossed': '{player} · {category}: crossed out',
@@ -85,6 +88,7 @@ export const en: Messages = {
   'entry.mark': 'Score',
   'entry.markPoints': 'Score {points}',
   'entry.cancel': 'Cancel',
+  'entry.extraYams': 'Extra Yams (+50, crosses out this box)',
 
   'extra.title': 'Extra Yams for {name}: +50. Choose the box to cross out:',
   'extra.confirm': 'Confirm',
@@ -93,6 +97,13 @@ export const en: Messages = {
   'undo.confirm': 'Undo {description}?',
   'undo.yes': 'Undo',
   'undo.no': 'Cancel',
+
+  'correct.title': 'Correct · {name} · {category}',
+  'correct.now': 'Now: {points}',
+  'correct.save': 'Save',
+  'correct.delete': 'Delete',
+  'correct.extraNote': 'Deleting also removes the extra Yams +50.',
+  'correct.locked': 'To change the Yams, delete the extra Yams first.',
 
   'result.title': 'Result',
   'result.place': '#{place}',

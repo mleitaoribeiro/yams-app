@@ -14,6 +14,7 @@ function renderSheet(
     pending?: boolean
     onSubmit?: (p: number) => void
     onClose?: () => void
+    onExtraYams?: () => void
   } = {},
 ) {
   const onSubmit = props.onSubmit ?? vi.fn()
@@ -26,6 +27,7 @@ function renderSheet(
         pending={props.pending ?? false}
         onSubmit={onSubmit}
         onClose={onClose}
+        onExtraYams={props.onExtraYams}
       />
     </I18nProvider>,
   )
@@ -129,6 +131,26 @@ describe('ScoreEntrySheet', () => {
     const { onClose } = renderSheet()
     fireEvent.click(screen.getByRole('dialog'))
     expect(onClose).not.toHaveBeenCalled()
+  })
+})
+
+describe('ScoreEntrySheet with an extra Yams on offer', () => {
+  const name = 'Yams extra (+50, risca esta casa)'
+
+  it('has no extra Yams button by default', () => {
+    renderSheet()
+    expect(screen.queryByRole('button', { name })).toBeNull()
+  })
+
+  it.each([
+    [false, 1],
+    [true, 0],
+  ])('pending %s: calls onExtraYams %i time(s)', (pending, calls) => {
+    const onExtraYams = vi.fn()
+    const { onSubmit } = renderSheet({ pending, onExtraYams })
+    fireEvent.click(screen.getByRole('button', { name }))
+    expect(onExtraYams).toHaveBeenCalledTimes(calls)
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 })
 

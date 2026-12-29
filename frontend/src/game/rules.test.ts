@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allowedPoints, bonusState, canExtraYams, emptyCategories, isAllowed, parsePoints } from './rules'
+import { allowedPoints, bonusState, canExtraYams, correctionMode, emptyCategories, isAllowed, parsePoints } from './rules'
 import { CATEGORIES, type SheetView } from './types'
 
 const sheet = (over: Partial<SheetView> = {}): SheetView => ({
@@ -91,5 +91,30 @@ describe('emptyCategories', () => {
     expect(empty).toHaveLength(11)
     expect(empty[0]).toBe('TWOS')
     expect(empty).not.toContain('YAMS')
+  })
+})
+
+describe('correctionMode', () => {
+  const sheet = (extraYams: SheetView['extraYams']): SheetView => ({
+    playerId: 'p',
+    boxes: { YAMS: 50, CHANCE: 0, ONES: 3 },
+    extraYams,
+    upperTotal: 3,
+    bonus: 0,
+    lowerTotal: 50,
+    total: 53,
+    owed: 0,
+  })
+
+  it('lets any box be changed without an extra Yams', () => {
+    expect(correctionMode(sheet(null), 'YAMS')).toBe('free')
+    expect(correctionMode(sheet(null), 'CHANCE')).toBe('free')
+  })
+
+  it('only deletes the box an extra Yams crossed out, and locks the Yams box', () => {
+    const extra = sheet({ crossOut: 'CHANCE' })
+    expect(correctionMode(extra, 'CHANCE')).toBe('deleteOnly')
+    expect(correctionMode(extra, 'YAMS')).toBe('locked')
+    expect(correctionMode(extra, 'ONES')).toBe('free')
   })
 })

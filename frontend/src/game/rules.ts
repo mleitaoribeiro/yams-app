@@ -35,6 +35,12 @@ export function isAllowed(category: Category, points: number): boolean {
   return allowedPoints(category).includes(points)
 }
 
+/** The typed text as a score the box accepts, else null. */
+export function parseAllowed(category: Category, raw: string): number | null {
+  const points = parsePoints(raw)
+  return points !== null && isAllowed(category, points) ? points : null
+}
+
 /** A plain non-negative integer (surrounding spaces and leading zeros tolerated), else null. */
 export function parsePoints(raw: string): number | null {
   const text = raw.trim()
@@ -58,4 +64,15 @@ export function canExtraYams(sheet: SheetView): boolean {
 /** The number of the newest move, or 0 when there is none; move numbers start at 1. */
 export function latestMove(view: GameView): number {
   return view.moves.at(-1)?.number ?? 0
+}
+
+export type CorrectionMode = 'free' | 'deleteOnly' | 'locked'
+
+/**
+ * What may be done to a filled box. The box an extra Yams crossed out can only be emptied (which removes the
+ * extra Yams), and the Yams box it depends on cannot be touched meanwhile.
+ */
+export function correctionMode(sheet: SheetView, category: Category): CorrectionMode {
+  if (sheet.extraYams?.crossOut === category) return 'deleteOnly'
+  return category === 'YAMS' && sheet.extraYams !== null ? 'locked' : 'free'
 }

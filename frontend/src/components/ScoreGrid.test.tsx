@@ -2,14 +2,18 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Category, GameView, LastAction } from '../game/types'
 import { I18nProvider, useT } from '../i18n/I18n'
-import { inProgressView } from '../test/fixtures'
+import { inProgressView, patchSheet } from '../test/fixtures'
 import { ScoreGrid, lastActionText } from './ScoreGrid'
 
 beforeEach(() => {
   localStorage.setItem('yams.lang', 'pt')
 })
 
-function renderGrid(view: GameView, props: { me?: string; onPick?: (c: Category) => void } = {}) {
+function renderGrid(view: GameView, props: {
+    me?: string
+    onPick?: (playerId: string, c: Category) => void
+    onCorrect?: (playerId: string, c: Category) => void
+  } = {},) {
   return render(
     <I18nProvider>
       <ScoreGrid view={view} {...props} />
@@ -31,10 +35,10 @@ function cell(container: HTMLElement, playerId: string, key: string) {
 
 describe('ScoreGrid', () => {
   it('offers a plus only in the current player empty boxes', () => {
-    const onPick = vi.fn<(c: Category) => void>()
+    const onPick = vi.fn()
     renderGrid(inProgressView(), { onPick })
     fireEvent.click(screen.getByRole('button', { name: 'Marcar 4 — Ana' }))
-    expect(onPick).toHaveBeenCalledWith('FOURS')
+    expect(onPick).toHaveBeenCalledWith('p-ana', 'FOURS')
     expect(screen.queryByRole('button', { name: /Bruno/ })).toBeNull()
   })
 
@@ -45,10 +49,39 @@ describe('ScoreGrid', () => {
 
   it('does not offer a plus on filled boxes and marks zeros as crossed', () => {
     const view = withSheet(0, { boxes: { FOURS: 0 } })
-    const { container } = renderGrid(view, { onPick: vi.fn<(c: Category) => void>() })
+    const { container } = renderGrid(view, { onPick: vi.fn() })
     expect(screen.queryByRole('button', { name: 'Marcar 4 — Ana' })).toBeNull()
     expect(cell(container, 'p-ana', 'FOURS')).toHaveClass('crossed')
     expect(cell(container, 'p-ana', 'FOURS')).toHaveTextContent('0')
+  })
+
+  it('also offers a plus to a player who owes boxes, and to nobody else', () => {
+    const onPick = vi.fn()
+    renderGrid(patchSheet(inProgressView({ round: 3 }), 'p-bruno', { owed: 2 }), { onPick })
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar 4 — Bruno' }))
+    expect(onPick).toHaveBeenCalledWith('p-bruno', 'FOURS')
+    expect(screen.getByRole('button', { name: 'Marcar 4 — Ana' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Carla/ })).toBeNull()
+  })
+
+  it('says under the name how many boxes a player is behind', () => {
+    const view = patchSheet(patchSheet(inProgressView(), 'p-bruno', { owed: 2 }), 'p-carla', { owed: 1 })
+    renderGrid(view)
+    expect(screen.getByRole('columnheader', { name: /Bruno/ })).toHaveTextContent('faltam 2')
+    expect(screen.getByRole('columnheader', { name: /Carla/ })).toHaveTextContent('falta 1')
+    expect(screen.getByRole('columnheader', { name: /Ana/ })).not.toHaveTextContent('falta')
+  })
+
+  it('makes every filled box, crossed out or not, a button that corrects it', () => {
+    const onCorrect = vi.fn()
+    renderGrid(patchSheet(inProgressView(), 'p-bruno', { boxes: { FOURS: 0, CHANCE: 22 } }), { onCorrect })
+    fireEvent.click(screen.getByRole('button', { name: 'Corrigir 4 — Bruno' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Corrigir Chance — Bruno' }))
+    expect(onCorrect.mock.calls).toEqual([
+      ['p-bruno', 'FOURS'],
+      ['p-bruno', 'CHANCE'],
+    ])
+    expect(screen.getAllByRole('button')).toHaveLength(2)
   })
 
   it('marks the current player column as turn', () => {

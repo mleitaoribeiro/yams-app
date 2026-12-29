@@ -45,6 +45,11 @@ export function inProgressView(overrides: Partial<GameView> = {}): GameView {
   }
 }
 
+/** `view` with one player's sheet changed. */
+export function patchSheet(view: GameView, playerId: string, patch: Partial<SheetView>): GameView {
+  return { ...view, sheets: view.sheets.map((s) => (s.playerId === playerId ? { ...s, ...patch } : s)) }
+}
+
 export function cancelledView(): GameView {
   return { ...base, status: 'CANCELLED', players, currentPlayerId: null, sheets: [], lastAction: null, round: null }
 }

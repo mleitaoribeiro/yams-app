@@ -70,6 +70,9 @@ export const pt = {
   'game.extraYams': 'Yams extra',
   'game.pending': '—',
   'game.addLabel': 'Marcar {category} — {name}',
+  'game.correctLabel': 'Corrigir {category} — {name}',
+  'game.owedOne': 'falta 1',
+  'game.owedMany': 'faltam {n}',
 
   'last.scored': '{player} · {category}: {points}',
   'last.crossed': '{player} · {category}: riscado',
@@ -83,6 +86,7 @@ export const pt = {
   'entry.mark': 'Marcar',
   'entry.markPoints': 'Marcar {points}',
   'entry.cancel': 'Cancelar',
+  'entry.extraYams': 'Yams extra (+50, risca esta casa)',
 
   'extra.title': 'Yams extra para {name}: +50. Escolhe a casa a riscar:',
   'extra.confirm': 'Confirmar',
@@ -91,6 +95,13 @@ export const pt = {
   'undo.confirm': 'Anular {description}?',
   'undo.yes': 'Anular',
   'undo.no': 'Cancelar',
+
+  'correct.title': 'Corrigir · {name} · {category}',
+  'correct.now': 'Agora: {points}',
+  'correct.save': 'Guardar',
+  'correct.delete': 'Apagar',
+  'correct.extraNote': 'Apagar também tira os +50 do Yams extra.',
+  'correct.locked': 'Para mudar o Yams, apaga primeiro o Yams extra.',
 
   'result.title': 'Resultado',
   'result.place': '{place}.º',

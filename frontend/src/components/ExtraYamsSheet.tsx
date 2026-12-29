@@ -46,7 +46,7 @@ export function ExtraYamsSheet({ playerName, options, pending, onConfirm, onClos
           <button
             type="button"
             className="sheet-mark"
-            disabled={chosen === null || pending}
+            disabled={chosen === null || !options.includes(chosen) || pending}
             onClick={() => chosen !== null && onConfirm(chosen)}
           >
             {t('extra.confirm')}

@@ -1,7 +1,7 @@
 // The plan exports `lastActionText` beside the grid component, so the fast-refresh rule is off.
 /* oxlint-disable react/only-export-components */
 import { bonusState } from '../game/rules'
-import { CATEGORIES, UPPER, type Category, type GameView, type SheetView } from '../game/types'
+import { CATEGORIES, UPPER, type Category, type GameView, type Player, type SheetView } from '../game/types'
 import { useT } from '../i18n/I18n'
 import type { Messages } from '../i18n/pt'
 
@@ -11,7 +11,10 @@ type Translate = (key: keyof Messages, params?: Record<string, string | number>)
 interface Props {
   view: GridView
   me?: string
-  onPick?(category: Category): void
+  /** Makes a plus of the empty boxes of the current player and of anyone who owes boxes. */
+  onPick?(playerId: string, category: Category): void
+  /** Makes the filled boxes tappable. */
+  onCorrect?(playerId: string, category: Category): void
 }
 
 /** The line shown under the header describing the last action, or null when there is none. */
@@ -36,7 +39,7 @@ function bonusText(sheet: SheetView, dash: string): string {
 }
 
 /** The paper score sheet: one column per player, boxes as rows. */
-export function ScoreGrid({ view, me, onPick }: Props) {
+export function ScoreGrid({ view, me, onPick, onCorrect }: Props) {
   const { t, categoryName } = useT()
   const dash = t('game.pending')
   const last = view.lastAction
@@ -59,40 +62,62 @@ export function ScoreGrid({ view, me, onPick }: Props) {
     </tr>
   )
 
+  const boxContent = (player: Player, category: Category) => {
+    const sheet = sheetOf(player.id)
+    const value = sheet?.boxes[category]
+    const names = { category: categoryName(category), name: player.name }
+    if (value !== undefined) {
+      if (!onCorrect) return value
+      return (
+        <button
+          type="button"
+          className="filled"
+          aria-label={t('game.correctLabel', names)}
+          onClick={() => onCorrect(player.id, category)}
+        >
+          {value}
+        </button>
+      )
+    }
+    const mayScore = player.id === view.currentPlayerId || (sheet?.owed ?? 0) > 0
+    if (!mayScore || !onPick) return <span className="empty">·</span>
+    return (
+      <button
+        type="button"
+        className="add"
+        aria-label={t('game.addLabel', names)}
+        onClick={() => onPick(player.id, category)}
+      >
+        {t('game.add')}
+      </button>
+    )
+  }
+
   const boxRow = (category: Category) => (
     <tr key={category}>
       <th scope="row">{categoryName(category)}</th>
       {view.players.map((p) => {
-        const value = sheetOf(p.id)?.boxes[category]
-        const isTurn = p.id === view.currentPlayerId
         const classes = [
           colClass(p.id),
-          value === 0 ? 'crossed' : '',
+          sheetOf(p.id)?.boxes[category] === 0 ? 'crossed' : '',
           lastKey === category && last?.playerId === p.id ? 'last' : '',
         ]
           .filter(Boolean)
           .join(' ')
         return (
           <td key={p.id} data-player={p.id} data-row={category} className={classes}>
-            {value !== undefined ? (
-              value
-            ) : isTurn && onPick ? (
-              <button
-                type="button"
-                className="add"
-                aria-label={t('game.addLabel', { category: categoryName(category), name: p.name })}
-                onClick={() => onPick(category)}
-              >
-                {t('game.add')}
-              </button>
-            ) : (
-              <span className="empty">·</span>
-            )}
+            {boxContent(p, category)}
           </td>
         )
       })}
     </tr>
   )
+
+  const owedNote = (id: string) => {
+    const owed = sheetOf(id)?.owed ?? 0
+    if (owed === 0) return null
+    return <span className="owed">{t(owed === 1 ? 'game.owedOne' : 'game.owedMany', { n: owed })}</span>
+  }
 
   return (
     <div className="grid-wrap">
@@ -103,6 +128,7 @@ export function ScoreGrid({ view, me, onPick }: Props) {
             {view.players.map((p) => (
               <th key={p.id} scope="col" className={colClass(p.id)} title={p.name}>
                 <span className="name-cap">{p.id === me ? `${p.name} ${t('game.you')}` : p.name}</span>
+                {owedNote(p.id)}
               </th>
             ))}
           </tr>
