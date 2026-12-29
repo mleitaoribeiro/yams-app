@@ -40,7 +40,7 @@ class LobbySuite extends FunSuite:
     val game = joined("Ana")
     assertEquals(game.start(PlayerId(new UUID(0L, 1L))), Left(DomainError.NotHost))
 
-  test("start gives every player an empty sheet and the host the first turn"):
+  test("start gives every player an empty sheet and the first seat the first turn"):
     val game = joined("Ana", "Rui")
     ok(game.start(host.id)) match
       case g: Game.InProgress =>

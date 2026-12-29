@@ -16,6 +16,9 @@ trait GameFixtures:
   protected val b: Player = player(1)
   protected val c: Player = player(2)
 
+  /** The same player, added by name instead of joining from a phone. */
+  protected def withoutPhone(p: Player): Player = p.copy(hasPhone = false)
+
   protected val gameId: GameId = GameId(new UUID(1L, 1L))
   protected val code: JoinCode = ok(JoinCode.parse("K7P2QX"))
 

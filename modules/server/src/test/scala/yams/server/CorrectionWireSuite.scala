@@ -26,6 +26,14 @@ class CorrectionWireSuite extends CatsEffectSuite:
         assertEquals(response.status, Status.UnprocessableContent)
         assertEquals(body, Json.obj("code" -> "CORRECTION_NOT_ALLOWED".asJson, "details" -> details))
 
+  test("PLAYER_NOT_REMOVABLE is a 409"):
+    val response = ErrorMapping.toResponse(AppError.Domain(DomainError.PlayerNotRemovable))
+    response
+      .as[Json]
+      .map: body =>
+        assertEquals(response.status, Status.Conflict)
+        assertEquals(body, Json.obj("code" -> "PLAYER_NOT_REMOVABLE".asJson, "details" -> Json.obj()))
+
   test("lastAction is null while the latest move is a correction"):
     val host      = Player(PlayerId(new UUID(0L, 1L)), ok(PlayerName.parse("Ana")))
     val lobby     = Game.create(GameId(new UUID(1L, 1L)), ok(JoinCode.parse("K7P2QX")), host)

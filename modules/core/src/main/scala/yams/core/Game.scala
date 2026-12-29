@@ -45,7 +45,7 @@ object Game:
       case g: Finished   => g.joinCode
       case g: Cancelled  => g.joinCode
 
-    /** Every player, in seat order: host first, then in join order. */
+    /** Every player, in seat order: the order they joined in, until someone changes it. */
     def players: Vector[Player] = game match
       case g: Lobby      => g.players
       case g: InProgress => g.play.players
@@ -64,23 +64,21 @@ object Game:
      * host has cancelled it.
      */
     def join(p: Player): Either[DomainError, Game] = game match
-      case g: Lobby =>
-        if g.players.exists(_.name.sameAs(p.name)) then Left(DomainError.NameTaken(p.name.value))
-        else if g.players.sizeIs >= MaxPlayers then Left(DomainError.GameFull)
-        else Right(g.copy(players = g.players :+ p))
+      case g: Lobby                    => Play.seated(g.players, p).map(next => g.copy(players = next))
       case _: InProgress | _: Finished => Left(DomainError.GameAlreadyStarted)
       case _: Cancelled                => Left(DomainError.GameCancelled)
 
     /**
-     * Starts a lobby on behalf of `by`, giving every player an empty sheet; the host plays first. Fails with
-     * `NotHost` for anyone else, `GameAlreadyStarted` if play has begun and `GameCancelled` if the host
-     * cancelled.
+     * Starts a lobby on behalf of `by`, giving every player an empty sheet; the first seat plays first, host
+     * or not. Fails with `NotHost` for anyone else, `GameAlreadyStarted` if play has begun and
+     * `GameCancelled` if the host cancelled.
      */
     def start(by: PlayerId): Either[DomainError, Game] = game match
       case g: Lobby =>
+        val first = g.players.headOption.fold(g.hostId)(_.id)
         Either.cond(
           g.hostId == by,
-          InProgress(g.id, g.joinCode, g.hostId, Play.start(g.players, g.hostId)),
+          InProgress(g.id, g.joinCode, g.hostId, Play.start(g.players, first)),
           DomainError.NotHost,
         )
       case _: InProgress | _: Finished => Left(DomainError.GameAlreadyStarted)
@@ -171,6 +169,34 @@ object Game:
       revise(_.rewind(by, to, latest))
 
     /**
+     * Seats the players in `order`, on behalf of any player `by`, in a lobby or a game in progress. It moves
+     * neither the turn nor any score. `seen` is the order the sender sees. Checks, in order: not finished
+     * (`GameFinished`) or cancelled (`GameCancelled`), `by` in the game (`UnknownPlayer`), `seen` still the
+     * order and `order` made of exactly the same players (`StalePlayers`).
+     */
+    def reorder(by: PlayerId, order: Vector[PlayerId], seen: Vector[PlayerId]): Either[DomainError, Game] =
+      seat(by, Play.reordered(_, order, seen), _.reorder(by, order, seen))
+
+    /**
+     * Adds `p`, who has no phone, in the last seat, on behalf of any player `by`, in a lobby or a game in
+     * progress. Added during a game, they owe a box for every round gone by. Checks, in order: not finished
+     * (`GameFinished`) or cancelled (`GameCancelled`), `by` in the game (`UnknownPlayer`), the name free
+     * ignoring case (`NameTaken`), fewer than [[MaxPlayers]] players (`GameFull`).
+     */
+    def addPlayer(by: PlayerId, p: Player): Either[DomainError, Game] =
+      seat(by, Play.seated(_, p), _.addPlayer(by, p))
+
+    /**
+     * Removes `player`, on behalf of any player `by`, in a lobby or a game in progress. If it was their turn
+     * it passes on, and the game finishes if every other sheet is complete. Checks, in order: not finished
+     * (`GameFinished`) or cancelled (`GameCancelled`), `by` in the game (`UnknownPlayer`), `player` in the
+     * game (`StalePlayers`), and `player` has no phone, no move in the history and is not the last one left
+     * (`PlayerNotRemovable`).
+     */
+    def removePlayer(by: PlayerId, player: PlayerId): Either[DomainError, Game] =
+      seat(by, Play.without(_, player), _.removePlayer(by, player))
+
+    /**
      * Final standings, best first; `GameNotFinished` unless the game is `Finished`, `GameCancelled` if
      * cancelled.
      */
@@ -191,7 +217,7 @@ object Game:
         players: Vector[Player],
     ): Either[DomainError, Game] =
       for
-        _ <- Either.cond(players.exists(_.id == by), (), DomainError.UnknownPlayer)
+        _ <- Play.member(players, by)
         _ <- Either.cond(by == hostId, (), DomainError.NotHost)
       yield Cancelled(id, joinCode, hostId, players)
 
@@ -201,6 +227,19 @@ object Game:
       case g: InProgress => change(g.play).map(settled(g.id, g.joinCode, g.hostId, _))
       case g: Finished   => change(g.play).map(settled(g.id, g.joinCode, g.hostId, _))
       case _: Cancelled  => Left(DomainError.GameCancelled)
+
+    /** A change to who sits where, allowed before and during play; `by` is the sender. */
+    private def seat(
+        by: PlayerId,
+        inLobby: Vector[Player] => Either[DomainError, Vector[Player]],
+        inPlay: Play => Either[DomainError, Play],
+    ): Either[DomainError, Game] = game match
+      case g: Lobby =>
+        for
+          _    <- Play.member(g.players, by)
+          next <- inLobby(g.players)
+        yield g.copy(players = next)
+      case _: InProgress | _: Finished | _: Cancelled => act(inPlay)
 
     private def act(move: Play => Either[DomainError, Play]): Either[DomainError, Game] = game match
       case _: Lobby      => Left(DomainError.GameNotStarted)

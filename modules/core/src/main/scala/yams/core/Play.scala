@@ -75,12 +75,37 @@ final case class Play(players: Vector[Player], board: Board, moves: Vector[Move]
       move <- moves.find(_.number == to).toRight(DomainError.StaleTurn)
     yield backTo(move)
 
+  private[core] def reorder(
+      by: PlayerId,
+      order: Vector[PlayerId],
+      seen: Vector[PlayerId],
+  ): Either[DomainError, Play] =
+    for
+      _    <- member(by)
+      next <- Play.reordered(players, order, seen)
+    yield copy(players = next)
+
+  private[core] def addPlayer(by: PlayerId, p: Player): Either[DomainError, Play] =
+    for
+      _    <- member(by)
+      next <- Play.seated(players, p)
+    yield copy(players = next)
+
+  private[core] def removePlayer(by: PlayerId, p: PlayerId): Either[DomainError, Play] =
+    for
+      _    <- member(by)
+      left <- Play.without(players, p)
+      _    <- Either.cond(!moves.exists(_.player == p), (), DomainError.PlayerNotRemovable)
+    yield
+      // The boards to rewind to must not name them either: a restored turn could be theirs.
+      val kept = moves.map(move => move.copy(before = move.before.remove(p, players)))
+      copy(players = left, board = board.remove(p, players), moves = kept)
+
   /** Reverts `move` and every later one. The players stay as they are now, so the turn is settled again. */
   private def backTo(move: Move): Play =
     copy(board = move.before.settle(players), moves = moves.takeWhile(_.number != move.number))
 
-  private def member(p: PlayerId): Either[DomainError, Unit] =
-    Either.cond(players.exists(_.id == p), (), DomainError.UnknownPlayer)
+  private def member(p: PlayerId): Either[DomainError, Unit] = Play.member(players, p)
 
   /** The player a command is about, as opposed to its sender. */
   private def target(p: PlayerId): Either[DomainError, Unit] =
@@ -129,3 +154,37 @@ object Play:
   def start(players: Vector[Player], first: PlayerId): Play =
     val sheets = players.map(_.id -> ScoreSheet.empty).toMap
     Play(players, Board(sheets, Turn(1, Set.empty, first)), Vector.empty, nextMove = 1)
+
+  // The rules about who sits at the table are the same in a lobby, which has players but no play yet.
+
+  /** Whether `p`, who sends a command, is one of `players`. */
+  private[core] def member(players: Vector[Player], p: PlayerId): Either[DomainError, Unit] =
+    Either.cond(players.exists(_.id == p), (), DomainError.UnknownPlayer)
+
+  /** `players` with `p` in the last seat. */
+  private[core] def seated(players: Vector[Player], p: Player): Either[DomainError, Vector[Player]] =
+    if players.exists(_.name.sameAs(p.name)) then Left(DomainError.NameTaken(p.name.value))
+    else if players.sizeIs >= Game.MaxPlayers then Left(DomainError.GameFull)
+    else Right(players :+ p)
+
+  /** `players` in the new `order`, provided they still sit as the sender saw. */
+  private[core] def reordered(
+      players: Vector[Player],
+      order: Vector[PlayerId],
+      seen: Vector[PlayerId],
+  ): Either[DomainError, Vector[Player]] =
+    val ids         = players.map(_.id)
+    val samePlayers = order.sizeIs == ids.size && order.toSet == ids.toSet
+    Either.cond(
+      seen == ids && samePlayers,
+      order.flatMap(id => players.find(_.id == id)),
+      DomainError.StalePlayers,
+    )
+
+  /** `players` without `p`, who must have no phone and not be the only one left. */
+  private[core] def without(players: Vector[Player], p: PlayerId): Either[DomainError, Vector[Player]] =
+    for
+      gone <- players.find(_.id == p).toRight(DomainError.StalePlayers)
+      _    <- Either.cond(!gone.hasPhone && players.sizeIs > 1, (), DomainError.PlayerNotRemovable)
+    yield players.filterNot(_.id == p)
+end Play

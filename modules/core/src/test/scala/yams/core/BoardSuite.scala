@@ -25,6 +25,15 @@ class BoardSuite extends FunSuite, GameFixtures:
     val board = Board(Map(a.id -> full, b.id -> full), Turn(13, Set(a.id, b.id, c.id), c.id))
     assertEquals(board.passTurn(Vector(a.id, b.id, c.id)).turn, Turn(14, Set.empty, c.id))
 
+  test("removing the current player when every other sheet is full gives the turn to the next seat"):
+    val board = Board(Map(a.id -> full, c.id -> full), Turn(13, Set(a.id), b.id))
+    val left  = board.remove(b.id, players)
+    assertEquals(left, Board(Map(a.id -> full, c.id -> full), Turn(13, Set(a.id), c.id)))
+
+  test("removing a player who is not current leaves the turn where it is"):
+    val board = Board(Map(a.id -> full, b.id -> full), Turn(2, Set(a.id), c.id))
+    assertEquals(board.remove(a.id, players), Board(Map(b.id -> full), Turn(2, Set.empty, c.id)))
+
   test("an absent sheet is empty"):
     assertEquals(Board(Map.empty, Turn(1, Set.empty, a.id)).sheetOf(a.id), ScoreSheet.empty)
 

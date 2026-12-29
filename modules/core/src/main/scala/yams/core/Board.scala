@@ -23,6 +23,8 @@ final case class Board(sheets: Map[PlayerId, ScoreSheet], turn: Turn):
   /**
    * Gives the turn to the first player of `order` (the seats to try, nearest first) who has an empty box and
    * has not played this round. When there is none, a new round starts with the first who has an empty box.
+   * When every sheet is full, which only a removal can lead to, the first of `order` is current, so that the
+   * turn is never left with someone who is gone.
    */
   def passTurn(order: Vector[PlayerId]): Board =
     val open = order.filterNot(sheetOf(_).isComplete)
@@ -30,11 +32,9 @@ final case class Board(sheets: Map[PlayerId, ScoreSheet], turn: Turn):
       case Some(next) => copy(turn = turn.copy(current = next))
       case None       =>
         // Everyone left has played: a new round starts from the same place at the table.
-        open.headOption
-          .orElse(order.headOption)
-          .fold(this): next =>
-            if open.isEmpty then copy(turn = turn.copy(current = next))
-            else copy(turn = Turn(turn.round + 1, Set.empty, next))
+        open.headOption match
+          case Some(next) => copy(turn = Turn(turn.round + 1, Set.empty, next))
+          case None       => order.headOption.fold(this)(next => copy(turn = turn.copy(current = next)))
 
   /**
    * Passes the turn on from the current seat, but only if the current player's sheet is full and another
@@ -44,6 +44,14 @@ final case class Board(sheets: Map[PlayerId, ScoreSheet], turn: Turn):
     if sheetOf(turn.current).isComplete && !isComplete(players) then
       passTurn(Board.seatsAfter(players, turn.current))
     else this
+
+  /**
+   * Takes `p` out: their sheet goes and, if it was their turn, it passes on from their seat. `players` is the
+   * table with `p` still at it.
+   */
+  def remove(p: PlayerId, players: Vector[Player]): Board =
+    val left = Board(sheets.removed(p), turn.copy(played = turn.played - p))
+    if turn.current == p then left.passTurn(Board.seatsAfter(players, p).filterNot(_ == p)) else left
 end Board
 
 object Board:

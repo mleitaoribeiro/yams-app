@@ -59,6 +59,7 @@ object ErrorMapping:
     case DomainError.UnknownPlayer        => reply(Status.Unauthorized, "UNKNOWN_PLAYER")
     case DomainError.NothingToUndo        => reply(Status.Conflict, "NOTHING_TO_UNDO")
     case DomainError.StalePlayers         => reply(Status.Conflict, "STALE_PLAYERS")
+    case DomainError.PlayerNotRemovable   => reply(Status.Conflict, "PLAYER_NOT_REMOVABLE")
     case DomainError.CorrectionNotAllowed(category) =>
       reply(
         Status.UnprocessableContent,

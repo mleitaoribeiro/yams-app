@@ -43,6 +43,7 @@ class RewindSuite extends ScalaCheckSuite, GameFixtures:
     assertEquals(fiveMoves.rewind(a.id, to = 9, latest = 5), Left(DomainError.StaleTurn))
     val back  = ok(fiveMoves.rewind(a.id, to = 3, latest = 5))
     val again = play(back, (c, Category.Chance))
+    assertEquals(numbers(again), Some(Vector(1, 2, 6)))
     assertEquals(again.rewind(a.id, to = 3, latest = 6), Left(DomainError.StaleTurn))
 
   test("rewinding with no moves fails with NothingToUndo"):
