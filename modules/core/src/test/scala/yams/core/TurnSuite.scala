@@ -138,6 +138,11 @@ class TurnSuite extends ScalaCheckSuite, GameFixtures:
       case _: Game.Finished                                       => ()
       case _: Game.InProgress | _: Game.Lobby | _: Game.Cancelled => fail("expected Finished")
 
+  test("a finished game keeps the last scorer as the current player"):
+    playFull(started(2)) match
+      case g: Game.Finished => assertEquals(g.play.board.turn.current, b.id)
+      case other            => fail(s"expected Finished, got $other")
+
   test("the last action finishes the game and keeps every move for undo"):
     playFull(started(1)) match
       case g: Game.Finished => assertEquals(g.play.moves.size, 13)

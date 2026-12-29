@@ -103,24 +103,33 @@ object Game:
       case _: Lobby | _: Finished | _: Cancelled => None
 
     /**
-     * Enters `points` in `category` of `forPlayer`'s sheet, entered by `by` (any player may enter for the
-     * current one). Checks, in order: started, not finished or cancelled, `by` in the game, `forPlayer` is
-     * current, points valid, box empty. Passes the turn, or finishes the game when every sheet is complete.
+     * Enters `points` in `category` of `forPlayer`'s sheet, entered by `by` (any player may enter for
+     * another). `as` says whether it is `forPlayer`'s turn or a box they owe. Checks, in order: started, not
+     * finished or cancelled, `by` in the game (`UnknownPlayer`), `forPlayer` in the game (`StalePlayers`),
+     * the entry (`StaleTurn`: a turn must be `forPlayer`'s, a catch-up needs a box owed, and both must match
+     * what the sender saw), points valid, box empty. A turn passes to the next player; a catch-up does not,
+     * unless it fills the current player's sheet. Finishes the game when every sheet is complete.
      */
     def score(
         by: PlayerId,
         forPlayer: PlayerId,
         category: Category,
         points: Int,
+        as: Entry = Entry.Turn(None),
     ): Either[DomainError, Game] =
-      act(_.score(by, forPlayer, category, points))
+      act(_.score(by, forPlayer, category, points, as))
 
     /**
      * Records a second Yams for `forPlayer`: +50 and `crossOut` set to 0. Same checks and turn handling as
      * [[score]]; fails with `ExtraYamsNotAllowed` when the sheet does not permit it.
      */
-    def extraYams(by: PlayerId, forPlayer: PlayerId, crossOut: Category): Either[DomainError, Game] =
-      act(_.extraYams(by, forPlayer, crossOut))
+    def extraYams(
+        by: PlayerId,
+        forPlayer: PlayerId,
+        crossOut: Category,
+        as: Entry = Entry.Turn(None),
+    ): Either[DomainError, Game] =
+      act(_.extraYams(by, forPlayer, crossOut, as))
 
     /**
      * Reverts the most recent move, on behalf of any player `by`; works on a finished game too, and can be

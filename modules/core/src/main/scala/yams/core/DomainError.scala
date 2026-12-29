@@ -18,3 +18,4 @@ enum DomainError:
   case UnknownPlayer
   case NothingToUndo
   case GameCancelled
+  case StalePlayers

@@ -315,6 +315,12 @@ class GameRoutesSuite extends CatsEffectSuite:
     val r = ErrorMapping.toResponse(AppError.Domain(DomainError.UnknownPlayer))
     assertEquals(r.status, Status.Unauthorized)
 
+  test("STALE_PLAYERS 409: scoring for someone who is not in the game"):
+    for
+      p <- started
+      r <- score(p, p.ana._2, "00000000-0000-0000-0000-000000000000", "CHANCE", Json.fromInt(1))
+    yield assertEquals(code(r), (Status.Conflict, "STALE_PLAYERS"))
+
   test("NOT_HOST 403"):
     for
       p <- lobby

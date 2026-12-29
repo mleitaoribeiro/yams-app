@@ -9,6 +9,14 @@ final case class Board(sheets: Map[PlayerId, ScoreSheet], turn: Turn):
   /** True once every listed player's sheet is full. */
   def isComplete(players: Vector[Player]): Boolean = players.forall(p => sheetOf(p.id).isComplete)
 
+  /** How many turns have gone by for `p`, this round's included once taken; never more than the boxes. */
+  def turnsGone(p: PlayerId): Int =
+    val inThisRound = if turn.played.contains(p) then 1 else 0
+    Category.values.length.min(turn.round - 1 + inThisRound)
+
+  /** How many boxes `p` is behind: turns gone by without a box filled for them. */
+  def owed(p: PlayerId): Int = 0.max(turnsGone(p) - sheetOf(p).filled)
+
   /** Records that `p` has taken their turn in this round. */
   def markPlayed(p: PlayerId): Board = copy(turn = turn.copy(played = turn.played + p))
 
@@ -28,9 +36,14 @@ final case class Board(sheets: Map[PlayerId, ScoreSheet], turn: Turn):
             if open.isEmpty then copy(turn = turn.copy(current = next))
             else copy(turn = Turn(turn.round + 1, Set.empty, next))
 
-  /** Passes the turn on from the current seat, but only if the current player's sheet is full. */
+  /**
+   * Passes the turn on from the current seat, but only if the current player's sheet is full and another
+   * player's is not.
+   */
   def settle(players: Vector[Player]): Board =
-    if sheetOf(turn.current).isComplete then passTurn(Board.seatsAfter(players, turn.current)) else this
+    if sheetOf(turn.current).isComplete && !isComplete(players) then
+      passTurn(Board.seatsAfter(players, turn.current))
+    else this
 end Board
 
 object Board:

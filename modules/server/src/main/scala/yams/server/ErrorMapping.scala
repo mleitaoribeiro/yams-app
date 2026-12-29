@@ -58,4 +58,5 @@ object ErrorMapping:
     case DomainError.StaleTurn            => reply(Status.Conflict, "STALE_TURN")
     case DomainError.UnknownPlayer        => reply(Status.Unauthorized, "UNKNOWN_PLAYER")
     case DomainError.NothingToUndo        => reply(Status.Conflict, "NOTHING_TO_UNDO")
+    case DomainError.StalePlayers         => reply(Status.Conflict, "STALE_PLAYERS")
 end ErrorMapping

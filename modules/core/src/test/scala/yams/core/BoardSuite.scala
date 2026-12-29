@@ -44,4 +44,8 @@ class BoardSuite extends FunSuite, GameFixtures:
   test("settle passes a full current player's turn on from their seat"):
     val board = Board(Map(b.id -> full), Turn(1, Set(a.id), b.id))
     assertEquals(board.settle(players).turn, Turn(1, Set(a.id), c.id))
+
+  test("settle leaves the turn where it is once every sheet is full"):
+    val board = Board(players.map(_.id -> full).toMap, Turn(13, Set.empty, b.id))
+    assertEquals(board.settle(players), board)
 end BoardSuite

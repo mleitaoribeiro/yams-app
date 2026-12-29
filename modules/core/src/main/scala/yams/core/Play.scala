@@ -21,8 +21,9 @@ final case class Play(players: Vector[Player], board: Board, moves: Vector[Move]
       forPlayer: PlayerId,
       category: Category,
       points: Int,
+      as: Entry,
   ): Either[DomainError, Play] =
-    takeTurn(by, forPlayer): sheet =>
+    enter(by, forPlayer, as): sheet =>
       for
         valid <- Points.validate(category, points)
         next  <- sheet.fill(category, valid)
@@ -32,8 +33,9 @@ final case class Play(players: Vector[Player], board: Board, moves: Vector[Move]
       by: PlayerId,
       forPlayer: PlayerId,
       crossOut: Category,
+      as: Entry,
   ): Either[DomainError, Play] =
-    takeTurn(by, forPlayer): sheet =>
+    enter(by, forPlayer, as): sheet =>
       sheet.applyExtraYams(crossOut).map(next => (Action.ExtraYams(crossOut), next))
 
   private[core] def undo(by: PlayerId, expected: PlayerId): Either[DomainError, Play] =
@@ -46,20 +48,30 @@ final case class Play(players: Vector[Player], board: Board, moves: Vector[Move]
   private def member(p: PlayerId): Either[DomainError, Unit] =
     Either.cond(players.exists(_.id == p), (), DomainError.UnknownPlayer)
 
-  private def takeTurn(by: PlayerId, forPlayer: PlayerId)(
+  private def enter(by: PlayerId, forPlayer: PlayerId, as: Entry)(
       change: ScoreSheet => Either[DomainError, (Action, ScoreSheet)]
   ): Either[DomainError, Play] =
     for
       _      <- member(by)
-      _      <- Either.cond(board.turn.current == forPlayer, (), DomainError.StaleTurn)
+      _      <- Either.cond(players.exists(_.id == forPlayer), (), DomainError.StalePlayers)
+      _      <- Either.cond(isDue(forPlayer, as), (), DomainError.StaleTurn)
       result <- change(board.sheetOf(forPlayer))
-    yield record(Move(nextMove, result._1, forPlayer, by, board), result._2)
+    yield record(Move(nextMove, result._1, forPlayer, by, board), result._2, as)
 
-  private def record(move: Move, sheet: ScoreSheet): Play =
-    val filled = board.copy(sheets = board.sheets.updated(move.player, sheet)).markPlayed(move.player)
-    val next   =
-      if filled.isComplete(players) then filled else filled.passTurn(Board.seatsAfter(players, move.player))
+  private def isDue(p: PlayerId, as: Entry): Boolean = as match
+    case Entry.Turn(round)   => board.turn.current == p && round.forall(_ == board.turn.round)
+    case Entry.CatchUp(seen) => board.owed(p) > 0 && seen.forall(_ == board.owed(p))
+
+  private def record(move: Move, sheet: ScoreSheet, as: Entry): Play =
+    val filled = board.copy(sheets = board.sheets.updated(move.player, sheet))
+    val next   = as match
+      case Entry.Turn(_)    => endTurn(filled, move.player)
+      case Entry.CatchUp(_) => filled.settle(players)
     copy(board = next, moves = moves :+ move, nextMove = nextMove + 1)
+
+  private def endTurn(filled: Board, p: PlayerId): Board =
+    val taken = filled.markPlayed(p)
+    if taken.isComplete(players) then taken else taken.passTurn(Board.seatsAfter(players, p))
 end Play
 
 object Play:
