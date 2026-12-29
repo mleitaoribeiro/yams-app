@@ -2,13 +2,11 @@
 
 ## Context
 
-The repo (`yams-app`) is empty apart from a README and the new `AGENTS.md`. The goal is a Scala
-backend that replaces the paper Yams score sheet: real dice are still rolled at the table, but
-each player follows a **shared game on their own phone**, entering scores and seeing everyone's
-sheet update live. Focus now is the backend and its business rules; the Portuguese frontend comes
-later. Stack is fixed in `AGENTS.md`: Scala 3.9 LTS, sbt 1.13.1, Typelevel (cats-effect, http4s
-0.23, circe, fs2), munit + scalacheck. Tooling is **not** installed yet — the user will install
-Java/sbt with SDKMAN; nothing gets installed by me.
+This is the backend that replaces the paper Yams score sheet: real dice are rolled at the table, and
+players follow a **shared game on their phones**, entering scores and seeing everyone's sheet update
+live. The phone app is described in [the frontend design](2026-12-12-yams-frontend-design.md). Turns,
+catching up, corrections, rewind, seat order and players without a phone are detailed in
+[the table fixes design](2026-12-29-table-fixes-design.md). The stack is fixed in `AGENTS.md`.
 
 ## Approach
 
@@ -41,41 +39,55 @@ Players enter **the score for a box**, not the dice. The backend checks the numb
   box already holds 50. It is that player's whole turn: +50, and they choose another **empty**
   box which is set to 0. Not allowed if no other empty box remains.
 - **Order**: any empty box, player's choice.
-- **Turns**: strict rotation. Each action writes to the **current player's** sheet only, but
-  **any player in the game** may enter it (e.g. a friend types it in for them). One action
-  (score / extra Yams) per turn, then the turn passes.
+- **Turns**: the players take turns in seat order, round after round; a full sheet is skipped. A turn
+  is one score or extra Yams on the current player's sheet, then it passes. **Any player in the game**
+  may enter it (e.g. a friend types it in for them).
+- **Owed boxes**: a player with fewer filled boxes than turns gone by for them (a box was deleted, or
+  they joined late) **owes** the difference and may **catch up**: fill any empty box, in or out of
+  turn, without passing the turn. Nobody else scores outside their turn.
+- **Corrections**: any player may replace or delete any filled box of any player, in progress or
+  finished. The turn does not change. The box crossed out by an extra Yams can only be deleted (which
+  takes the +50 back), and the Yams box cannot change while there is an extra Yams. A deletion reopens
+  a finished game, on that player's turn.
+- **Rewind**: any player may revert a move (score, extra Yams or correction) and every move after it,
+  back to the start. Seats and the player list are not moves.
+- **Seats**: any player may reorder the seats, and add or remove players without a phone, until the
+  game is finished. Only a player without a phone who has no move in the history, and is not the last
+  one, can be removed.
 - **Totals**: upper subtotal, bonus, lower subtotal (incl. extra Yams), grand total.
 - **End**: game finishes when every sheet has all 13 boxes filled. Ranking by grand total; ties
   share a place.
 
 ## Game flow and API
 
-Lifecycle: `Lobby` → `InProgress` → `Finished`. The host can end a game early, from `Lobby` or
-`InProgress`, by cancelling it: `Cancelled` is a final state.
+Lifecycle: `Lobby` → `InProgress` → `Finished`; a correction or a rewind that empties a box takes a
+finished game back to `InProgress`. The host can end a game early, from `Lobby` or `InProgress`, by
+cancelling it: `Cancelled` is a final state.
 
 - Creating a game returns a short **join code** (6 chars, e.g. `K7P2QX`). Others join with code +
-  name while in `Lobby`. 1–20 players. Names unique within a game.
-- The creator (host) starts the game. **Turn order = join order.**
-- No accounts. Joining returns a secret **player token**; actions send it in `X-Player-Token`.
-  The token only proves you belong to the game; any member may enter the current player's score.
-  Each action records **who entered it** (shown in the snapshot) so mistakes are traceable.
-- **Undo**: any player may undo the **most recent** action until the next action is entered
-  (fixes typos without reopening older turns). The turn goes back to that player. The request
-  sends the `playerId` of the action the sender sees as the most recent; if a later action was
-  entered meanwhile, the undo is rejected with `STALE_TURN` instead of reverting it.
+  name while in `Lobby`. 1–20 players, players without a phone included. Names are 1–20 characters,
+  unique within a game ignoring case.
+- The creator (host) starts the game. **Turn order is seat order**: the order players joined or were
+  added in, until someone changes it. The first seat plays first, host or not.
+- No accounts. Joining returns a secret **player token**; requests send it in `X-Player-Token`.
+  The token only proves you belong to the game. Each move records **who entered it** (shown in the
+  snapshot) so mistakes are traceable. A player without a phone has no token.
+- **Stale screens**: several phones act on one game, so scores, corrections, rewinds and reorders say
+  what their sender saw (the round or owed count, the box's value, the latest move, the seat order). If
+  that has changed, the request is refused with `STALE_TURN` or `STALE_PLAYERS` and nothing changes.
 - **Cancel**: only the host can cancel, from `Lobby` or `InProgress`. The checks, in order: the game is
   not `Finished` (`GAME_FINISHED`) nor already `Cancelled` (`GAME_CANCELLED`), the sender is in the game
   (`UNKNOWN_PLAYER`), the sender is the host (`NOT_HOST`). A cancelled game keeps its id, code, host and
-  players (so the snapshot can still be shown) and accepts no other command: join, start, score,
-  extra Yams, undo and result all fail with `GAME_CANCELLED`. Reading it (`GET`, live) still works, so
-  every phone learns of the cancel; the game is then evicted like any other when idle for 24 h.
+  players (so the snapshot can still be shown) and accepts no other command: each one, and the result,
+  fails with `GAME_CANCELLED`. Reading it (`GET`, live) still works, so every phone learns of the cancel;
+  the game is then evicted like any other when idle for 24 h.
 - Disconnects don't matter: reopening the game with the token resumes. Idle games are removed
   from memory after 24 h; everything is lost on server restart (accepted).
 - **Print the result**: `GET …/result` returns the final sheets, totals and ranking once the game
   is `Finished`, in JSON (for the frontend to render/print) and as `text/plain` via
   `Accept: text/plain` — a printable score table that works without the frontend.
 
-Endpoints (`/api/v1`):
+Endpoints (`/api/v1`); request bodies and snapshot fields are in [the README](../../../README.md#api):
 
 | Method | Path                         | Who            | Does                               |
 |--------|------------------------------|----------------|------------------------------------|
@@ -84,24 +96,22 @@ Endpoints (`/api/v1`):
 | POST   | `/games/{id}/start`          | host           | Lobby → InProgress                 |
 | POST   | `/games/{id}/cancel`         | host           | Lobby / InProgress → Cancelled     |
 | GET    | `/games/{id}`                | any player     | full snapshot                      |
-| POST   | `/games/{id}/scores`         | any player     | `{category, points}` → current player's sheet |
-| POST   | `/games/{id}/extra-yams`     | any player     | `{crossOut: category}` → current player's sheet |
-| POST   | `/games/{id}/undo`           | any player     | `{playerId}` → revert most recent action |
+| POST   | `/games/{id}/scores`         | any player     | score a turn or a catch-up         |
+| POST   | `/games/{id}/extra-yams`     | any player     | extra Yams, as a turn or a catch-up |
+| POST   | `/games/{id}/corrections`    | any player     | replace or delete a filled box     |
+| POST   | `/games/{id}/rewind`         | any player     | revert a move and all after it     |
+| POST   | `/games/{id}/undo`           | any player     | revert the latest move (old cached apps) |
+| PUT    | `/games/{id}/order`          | any player     | reorder the seats                  |
+| POST   | `/games/{id}/players`        | any player     | add a player without a phone       |
+| DELETE | `/games/{id}/players/{playerId}` | any player | remove such a player               |
 | GET    | `/games/{id}/result`         | any player     | final result (Finished only)       |
 | WS     | `/games/{id}/live`           | any player     | pushes snapshot after every change |
 
-Because several phones can enter the same turn, `scores`/`extra-yams` also send the
-`playerId` whose turn the sender sees; if the turn already moved on, the request is rejected
-with `STALE_TURN` instead of landing on the next player's sheet. `undo` likewise sends the
-`playerId` of the most recent action the sender sees, so it never reverts a later one.
-
-Errors: `{ "code": "CATEGORY_ALREADY_FILLED", "details": {...} }` with codes such as
-`INVALID_POINTS`, `STALE_TURN`, `CATEGORY_ALREADY_FILLED`, `EXTRA_YAMS_NOT_ALLOWED`,
-`GAME_NOT_STARTED`, `GAME_FINISHED`, `GAME_CANCELLED`, `GAME_FULL`, `NAME_TAKEN`, `NOTHING_TO_UNDO`,
-`UNKNOWN_GAME`, `UNAUTHORIZED`. Every response from the edge uses the same body: an unmatched
-path is `404 NOT_FOUND`, a request body over 16 KiB is `413 PAYLOAD_TOO_LARGE` (with
-`details.maxBytes`), and any unexpected failure is logged once and becomes
-`500 INTERNAL_ERROR` with empty `details`.
+Errors: `{ "code": "CATEGORY_ALREADY_FILLED", "details": {...} }`, with one stable code per rule
+violation; [the README](../../../README.md#errors) lists them all with their statuses. Every response
+from the edge uses the same body: an unmatched path is `404 NOT_FOUND`, a request body over 16 KiB is
+`413 PAYLOAD_TOO_LARGE` (with `details.maxBytes`), and any unexpected failure is logged once and
+becomes `500 INTERNAL_ERROR` with empty `details`.
 
 ## Code structure
 
@@ -110,10 +120,15 @@ path is `404 NOT_FOUND`, a request body over 16 KiB is `413 PAYLOAD_TOO_LARGE` (
 - `Points.scala` — opaque type; `Points.validate(category, n): Either[DomainError, Points]`
   implementing the table above.
 - `ScoreSheet.scala` — filled boxes `Map[Category, Points]`, `extraYams: Boolean`; `fill`,
-  `applyExtraYams`, derived `upperTotal`, `bonus`, `lowerTotal`, `total`, `isComplete`.
+  `applyExtraYams`, `correct`, derived `upperTotal`, `bonus`, `lowerTotal`, `total`, `isComplete`.
 - `Ids.scala` — `GameId`, `PlayerId`, `JoinCode`, `PlayerName` as opaque types.
-- `Game.scala` — `enum Game { Lobby, InProgress, Finished, Cancelled }`; pure transitions `join`, `start`,
-  `cancel`, `score`, `extraYams`, `undo`; `currentPlayer`; `ranking`.
+- `Game.scala` — `enum Game { Lobby, InProgress, Finished, Cancelled }`; which command each state
+  accepts: `join`, `start`, `cancel`, `score`, `extraYams`, `correct`, `rewind`, `undo`, `reorder`,
+  `addPlayer`, `removePlayer`; `currentPlayer`; `ranking`.
+- `Play.scala` — a started game: players in seat order, board, move history; the rules of play.
+- `Board.scala`, `Turn.scala` — sheets and rotation (round, who has played it, current player, owed boxes).
+- `Move.scala`, `Action.scala`, `Entry.scala` — a history entry, what it did, and turn or catch-up.
+- `Player.scala`, `Standing.scala` — a participant (`hasPhone`) and a line of the ranking.
 - `DomainError.scala` — sealed enum, one case per rule violation.
 
 `modules/server/src/main/scala/yams/server/`
@@ -129,17 +144,8 @@ path is `404 NOT_FOUND`, a request body over 16 KiB is `413 PAYLOAD_TOO_LARGE` (
 - `routes/GameRoutes.scala`, `routes/LiveRoutes.scala` (WebSocket), `routes/Edge.scala` (body
   limit, 404 and 500 handling for both), `json/Dtos.scala`, `json/Codecs.scala`,
   `ErrorMapping.scala`, `ResultText.scala` (plain-text printable result).
+- `routes/StaticRoutes.scala` (serves the built frontend).
 - Random join codes / tokens via cats-effect `Random`/`SecureRandom` (injected, seedable in tests).
-
-## Next steps
-
-1. Write this design to `docs/superpowers/specs/2026-12-06-yams-backend-design.md` and update
-   `AGENTS.md` (keep `LargeStraight`; glossary display names → Full House / Small straight /
-   Large straight per user; add extra-Yams, cross-out and undo vocabulary). Commit.
-2. Invoke `superpowers:writing-plans` to produce the step-by-step implementation plan, then build
-   test-first: build files (`build.sbt`, `project/*`, `.scalafmt.conf`, `.scalafix.conf`) →
-   `core` rules → `core` game state machine → `server` repository/service → routes → WebSocket →
-   result printing.
 
 ## Verification
 
@@ -147,9 +153,9 @@ Requires the user to have run `sdk install java 21.0.13.0+9-zulu` and `sdk insta
 - `sbt check` (format check, scalafix check, all tests, warnings as errors).
 - `core`: example test for every row of the rules table, every `DomainError`; scalacheck
   properties (valid points always accepted / anything else rejected; bonus iff upper ≥ 63; total
-  = sum of parts; a complete game of N players always finishes after 13×N actions).
+  = sum of parts; with no corrections, a game of N players finishes after 13×N turns; any mix of moves,
+  corrections, rewinds and seat changes can still be played to the end).
 - `server`: in-memory route tests for each endpoint and error code; WebSocket test with two
-  subscribers receiving the same snapshot; concurrent score submissions on one game stay
-  consistent.
+  subscribers receiving the same snapshot; concurrent commands on one game stay consistent.
 - Manual: `sbt server/run`, then play a 2-player game with `curl` + `websocat` and fetch the
   printable result.

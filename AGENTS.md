@@ -8,13 +8,15 @@ When this file and the code disagree, fix one of them in the same change.
 `yams-app` replaces the paper score sheet of **Yams**, a five-dice game. Players still roll real
 dice at the table; the app records scores, enforces the rules, and computes totals.
 
-- Every player uses **their own phone** and joins a **shared game**. Everyone sees every score
-  update live.
+- Players join a **shared game** from their own phones and see every score update live. Someone
+  without a phone is added by name and the others enter their scores; with no internet, one phone
+  keeps the sheet for everyone (offline game).
 - This repository holds the Scala HTTP + WebSocket backend and, in `frontend/`, the web frontend.
   Code, API, identifiers, logs and docs are in **English**. The frontend is in **Portuguese and
   English**; the backend never returns user-facing text, only stable codes the frontend translates.
 - Business rules are the heart of the project. They live in a pure module with no framework
-  dependencies and are the most heavily tested code in the repo.
+  dependencies and are the most heavily tested code in the repo. The offline game runs a TypeScript
+  port of them (`frontend/src/offline/`): a rule change goes into both.
 
 Design specs live in `docs/superpowers/specs/`. The game rules spec is the source of truth for
 scoring; this file only fixes the vocabulary.
@@ -41,7 +43,15 @@ the English UI uses plain English names for the same boxes ("Three of a kind", "
 | `Chance`         | Chance                | Any dice                                 |
 | `ExtraYams`      | Yams extra            | Second Yams: +50, another box set to 0   |
 | cross-out        | Riscar                | Entering 0 in any box                    |
-| `Undo`           | Anular                | Revert the most recent action            |
+| `Turn`           | Vez                   | Current player, round, who has played it |
+| `Entry`          | —                     | How a score counts: a turn or a catch-up |
+| owed boxes       | faltam 2              | Boxes a player is behind; fillable out of turn (catch-up) |
+| `Move`           | Jogada                | One change in the history: score, extra Yams or correction |
+| `correct`        | Corrigir              | Replace or delete (Apagar) a filled box  |
+| `rewind`         | Anular                | Revert a move and every move after it    |
+| `undo`           | —                     | API only: rewind the latest move, for old cached apps |
+| `reorder`        | Mover                 | Change the seat order; the first seat starts |
+| `hasPhone = false` | (sem telemóvel)     | Player added by name, without a phone    |
 | `Cancelled`      | Jogo cancelado        | Game state: the host ended it for everyone |
 | leave            | Sair do jogo          | Frontend only: close the screen, stay in the game |
 | `JoinCode`       | Código                | Short code used to join a game           |
@@ -261,7 +271,7 @@ Never hand-format; run the formatter. Formatting-only changes go in their own co
 
 - `core` returns `Either[DomainError, A]` (or `ValidatedNec` when collecting several errors).
   `DomainError` is a sealed `enum` with one case per business-rule violation
-  (e.g. `CategoryAlreadyFilled`, `StaleTurn`, `InvalidPoints`, `GameCancelled`).
+  (e.g. `CategoryAlreadyFilled`, `StaleTurn`, `StalePlayers`, `CorrectionNotAllowed`).
 - `server` maps each `DomainError` case to an HTTP status and a stable machine code
   (`"CATEGORY_ALREADY_FILLED"`) that the frontend (Portuguese and English) translates. Never send exception
   messages or stack traces to clients.
@@ -272,8 +282,10 @@ Never hand-format; run the formatter. Formatting-only changes go in their own co
 ## 11. HTTP API conventions
 
 - JSON over HTTP for commands and queries; WebSocket for live game updates.
-- Paths are plural nouns, kebab-case: `/games`, `/games/{gameId}/players`,
-  `/games/{gameId}/scores`. Version prefix `/api/v1`.
+- Paths are kebab-case, with plural nouns for collections (`/games`, `/games/{gameId}/players`,
+  `/games/{gameId}/scores`) and a sub-path for an action or setting of a game (`/start`, `/rewind`,
+  `/order`). Version prefix `/api/v1`.
+- The API changes only additively: phones cache the app, so an old one meets a newer server.
 - JSON fields `camelCase`. Enums serialize as `UPPER_SNAKE_CASE` strings (`"THREE_OF_A_KIND"`).
 - Request/response DTOs are separate from domain types and live in `server`; map explicitly.
   Never expose domain types directly as JSON.

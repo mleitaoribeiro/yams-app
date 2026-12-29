@@ -184,7 +184,7 @@ curl -s -X POST $API/games/$GAME/start -H "X-Player-Token: $ANA_TOKEN" | jq .sta
 (Ana can instead end the game for everyone with `POST $API/games/$GAME/cancel` and the same header: the
 snapshot's `status` becomes `"CANCELLED"` and every other command answers `409 GAME_CANCELLED`.)
 
-**Ana scores a Full House.** `playerId` names the player whose turn the sender sees:
+**Ana scores a Full House.** `playerId` names the player scored for, here the one whose turn it is:
 
 ```bash
 curl -s -X POST $API/games/$GAME/scores -H "X-Player-Token: $ANA_TOKEN" \
@@ -198,11 +198,20 @@ Sending the same request again is refused, because it is now Rui's turn:
 { "code": "STALE_TURN", "details": {} }
 ```
 
-**Undo it.** `playerId` names the player of the most recent action:
+**Rewind it.** Every score is a numbered move; `to` is the oldest move to revert and `latest` the most
+recent one the sender sees. This is the game's first move:
 
 ```bash
-curl -s -X POST $API/games/$GAME/undo -H "X-Player-Token: $ANA_TOKEN" \
-  -H 'Content-Type: application/json' -d "{\"playerId\":\"$ANA_ID\"}" | jq .lastAction
+curl -s -X POST $API/games/$GAME/rewind -H "X-Player-Token: $ANA_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"to":1,"latest":1}' | jq .moves
+# []
+```
+
+It is Ana's turn again. Rui can add someone who has no phone, and then enter their scores for them:
+
+```bash
+curl -s -X POST $API/games/$GAME/players -H "X-Player-Token: $RUI_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"playerName":"Avó"}' | jq '.players[] | {name, hasPhone}'
 ```
 
 **See the game as any player sees it:**

@@ -39,6 +39,8 @@ has the full setup, configuration, a walkthrough of a two-player game with `curl
 - Create a game, share its six-character join code, and let others join from their phones.
 - Score each category with rule checks: allowed points per box, no box filled twice, turn order, crossing
   a box out with 0.
+- Play in seat order: anyone can reorder players, before and during the game, and add players who have
+  no phone.
 - Upper-section bonus, extra Yams (+50, another box set to 0), totals and ranking computed for you.
 - Correct or empty any filled box, refill owed boxes out of turn, and rewind any number of moves, all
   guarded so a stale screen cannot change the wrong thing.
@@ -46,6 +48,7 @@ has the full setup, configuration, a walkthrough of a two-player game with `curl
 - Live updates over WebSocket: every player receives the full game snapshot after each change.
 - Printable final result (`Accept: text/plain`).
 - Phone web app in Portuguese and English, with a language switch.
+- The screen stays on while a game is in progress, where the phone and browser allow it.
 - Offline play on one phone: everyone shares a single phone and no server is needed.
 - Once loaded, the app opens without internet (service worker); online games need a connection.
 - Idle games are evicted automatically. State is in memory, so nothing survives a restart.
@@ -189,8 +192,8 @@ Every error has the body `{"code": "...", "details": {...}}`. Request bodies are
 | 401 | `UNAUTHORIZED`, `UNKNOWN_PLAYER` |
 | 403 | `NOT_HOST` |
 | 404 | `UNKNOWN_GAME`, `NOT_FOUND` |
-| 409 | `STALE_TURN`, `CATEGORY_ALREADY_FILLED`, `NAME_TAKEN`, `GAME_FULL`, `GAME_ALREADY_STARTED`, `GAME_NOT_STARTED`, `GAME_FINISHED`, `GAME_NOT_FINISHED`, `GAME_CANCELLED`, `NOTHING_TO_UNDO`, `STALE_PLAYERS`, `PLAYER_NOT_REMOVABLE` |
-| 413 | `PAYLOAD_TOO_LARGE` |
+| 409 | `STALE_TURN`, `CATEGORY_ALREADY_FILLED` (with `details.category`), `NAME_TAKEN`, `GAME_FULL`, `GAME_ALREADY_STARTED`, `GAME_NOT_STARTED`, `GAME_FINISHED`, `GAME_NOT_FINISHED`, `GAME_CANCELLED`, `NOTHING_TO_UNDO`, `STALE_PLAYERS`, `PLAYER_NOT_REMOVABLE` |
+| 413 | `PAYLOAD_TOO_LARGE` (with `details.maxBytes`) |
 | 422 | `INVALID_POINTS` (with `details.category` and `details.value`), `EXTRA_YAMS_NOT_ALLOWED`, `CORRECTION_NOT_ALLOWED` (with `details.category`) |
 | 500 | `INTERNAL_ERROR` (logged on the server; no internals in the body) |
 
