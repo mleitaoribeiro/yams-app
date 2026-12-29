@@ -44,15 +44,16 @@ final class GameService(repo: GameRepository, hub: GameHub, ids: IdSource, clock
   def view(id: GameId, token: PlayerToken): IO[Either[AppError, Game]] =
     repo.get(id).map(_.toRight(AppError.UnknownGame).flatMap(s => authorize(s, token).as(s.game)))
 
-  /** Enters `points` in `category` for `forPlayer`, who must be the current player. */
+  /** Enters `points` in `category` for `forPlayer`, as their turn or as a box they owe. */
   def score(
       id: GameId,
       token: PlayerToken,
       forPlayer: PlayerId,
       category: Category,
       points: Int,
+      as: Entry = Entry.Turn(None),
   ): IO[Either[AppError, Game]] =
-    write(id, token)((game, by) => game.score(by, forPlayer, category, points))
+    write(id, token)((game, by) => game.score(by, forPlayer, category, points, as))
 
   /** Records a second Yams for `forPlayer`, crossing out `crossOut`. */
   def extraYams(
@@ -60,8 +61,24 @@ final class GameService(repo: GameRepository, hub: GameHub, ids: IdSource, clock
       token: PlayerToken,
       forPlayer: PlayerId,
       crossOut: Category,
+      as: Entry = Entry.Turn(None),
   ): IO[Either[AppError, Game]] =
-    write(id, token)((game, by) => game.extraYams(by, forPlayer, crossOut))
+    write(id, token)((game, by) => game.extraYams(by, forPlayer, crossOut, as))
+
+  /** Replaces the `seen` points of a box of `player`'s sheet, or empties it when `points` is `None`. */
+  def correct(
+      id: GameId,
+      token: PlayerToken,
+      player: PlayerId,
+      category: Category,
+      seen: Int,
+      points: Option[Int],
+  ): IO[Either[AppError, Game]] =
+    write(id, token)((game, by) => game.correct(by, player, category, seen, points))
+
+  /** Reverts move `to` and every later one; `latest` is the most recent move the sender sees. */
+  def rewind(id: GameId, token: PlayerToken, to: Int, latest: Int): IO[Either[AppError, Game]] =
+    write(id, token)((game, by) => game.rewind(by, to, latest))
 
   /** Reverts the most recent action, which must be `expected`'s (the one the sender sees as latest). */
   def undo(id: GameId, token: PlayerToken, expected: PlayerId): IO[Either[AppError, Game]] =

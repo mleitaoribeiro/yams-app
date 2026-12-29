@@ -178,13 +178,15 @@ object Game:
       seat(by, Play.reordered(_, order, seen), _.reorder(by, order, seen))
 
     /**
-     * Adds `p`, who has no phone, in the last seat, on behalf of any player `by`, in a lobby or a game in
-     * progress. Added during a game, they owe a box for every round gone by. Checks, in order: not finished
-     * (`GameFinished`) or cancelled (`GameCancelled`), `by` in the game (`UnknownPlayer`), the name free
-     * ignoring case (`NameTaken`), fewer than [[MaxPlayers]] players (`GameFull`).
+     * Adds `p` as a player without a phone (whatever `p.hasPhone` says) in the last seat, on behalf of any
+     * player `by`, in a lobby or a game in progress. Added during a game, they owe a box for every round gone
+     * by. Checks, in order: not finished (`GameFinished`) or cancelled (`GameCancelled`), `by` in the game
+     * (`UnknownPlayer`), the name free ignoring case (`NameTaken`), fewer than [[MaxPlayers]] players
+     * (`GameFull`).
      */
     def addPlayer(by: PlayerId, p: Player): Either[DomainError, Game] =
-      seat(by, Play.seated(_, p), _.addPlayer(by, p))
+      val added = p.copy(hasPhone = false)
+      seat(by, Play.seated(_, added), _.addPlayer(by, added))
 
     /**
      * Removes `player`, on behalf of any player `by`, in a lobby or a game in progress. If it was their turn

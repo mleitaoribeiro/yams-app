@@ -39,9 +39,43 @@ object Codecs:
 
   given Decoder[CreateGameRequest] = Decoder.forProduct1("playerName")(CreateGameRequest.apply)
   given Decoder[JoinGameRequest]   = Decoder.forProduct2("joinCode", "playerName")(JoinGameRequest.apply)
-  given Decoder[ScoreRequest]      = Decoder.forProduct3("playerId", "category", "points")(ScoreRequest.apply)
-  given Decoder[ExtraYamsRequest]  = Decoder.forProduct2("playerId", "crossOut")(ExtraYamsRequest.apply)
   given Decoder[UndoRequest]       = Decoder.forProduct1("playerId")(UndoRequest.apply)
+  given Decoder[RewindRequest]     = Decoder.forProduct2("to", "latest")(RewindRequest.apply)
+
+  // Flat fields of a score's body. Apps from before catching up send none of them: a turn, unchecked.
+  private val entry: Decoder[Entry] =
+    Decoder.forProduct3("catchUp", "round", "owed")(
+      (catchUp: Option[Boolean], round: Option[Int], owed: Option[Int]) =>
+        if catchUp.contains(true) then Entry.CatchUp(owed) else Entry.Turn(round)
+    )
+
+  given Decoder[ScoreRequest] = Decoder.instance: c =>
+    for
+      playerId <- c.get[PlayerId]("playerId")
+      category <- c.get[Category]("category")
+      points   <- c.get[Int]("points")
+      as       <- entry(c)
+    yield ScoreRequest(playerId, category, points, as)
+
+  given Decoder[ExtraYamsRequest] = Decoder.instance: c =>
+    for
+      playerId <- c.get[PlayerId]("playerId")
+      crossOut <- c.get[Category]("crossOut")
+      as       <- entry(c)
+    yield ExtraYamsRequest(playerId, crossOut, as)
+
+  given Decoder[CorrectionRequest] = Decoder.instance: c =>
+    for
+      playerId <- c.get[PlayerId]("playerId")
+      category <- c.get[Category]("category")
+      seen     <- c.get[Int]("seen")
+      points   <- present[Option[Int]](c, "points")
+    yield CorrectionRequest(playerId, category, seen, points)
+
+  /** Circe reads an absent field as `None`, which for a correction would mean "delete". */
+  private def present[A: Decoder](c: HCursor, field: String): Decoder.Result[A] =
+    val at = c.downField(field)
+    if at.succeeded then at.as[A] else Left(DecodingFailure("Missing required field", at.history))
 
   given Encoder[JoinedResponse] = Encoder.AsObject.derived
   given Encoder[ErrorBody]      = Encoder.AsObject.derived
@@ -57,15 +91,19 @@ object Codecs:
       "bonus"      -> Json.fromInt(s.bonus),
       "lowerTotal" -> Json.fromInt(s.lowerTotal),
       "total"      -> Json.fromInt(s.total),
+      "owed"       -> Json.fromInt(s.owed),
     )
   )
 
   // Only the fields that apply to the action's type are written.
-  given Encoder[LastActionView] =
-    Encoder.AsObject.derived[LastActionView].mapJsonObject(_.filter((_, v) => !v.isNull))
+  given Encoder[LastActionView] = withoutNulls(Encoder.AsObject.derived[LastActionView])
+  given Encoder[MoveView]       = withoutNulls(Encoder.AsObject.derived[MoveView])
 
   given Encoder[GameView] = Encoder.AsObject.derived
 
   given Encoder[StandingView]   = Encoder.AsObject.derived
   given Encoder[ResultResponse] = Encoder.AsObject.derived
+
+  private def withoutNulls[A](encoder: Encoder.AsObject[A]): Encoder.AsObject[A] =
+    encoder.mapJsonObject(_.filter((_, v) => !v.isNull))
 end Codecs

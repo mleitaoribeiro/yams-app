@@ -2,8 +2,8 @@ package yams.server.routes
 
 import yams.core.*
 import yams.server.*
+import yams.server.json.GameView
 
-import cats.effect.Clock
 import cats.effect.IO
 import cats.syntax.all.*
 import io.circe.Json
@@ -11,94 +11,11 @@ import io.circe.parser.parse
 import org.http4s.*
 import org.http4s.circe.*
 
+import java.util.UUID
 import munit.CatsEffectSuite
 import org.typelevel.ci.*
-import org.typelevel.log4cats.Logger
-import org.typelevel.log4cats.slf4j.Slf4jLogger
 
-class GameRoutesSuite extends CatsEffectSuite:
-
-  private given Logger[IO] = Slf4jLogger.getLogger[IO]
-
-  private val Base = "/api/v1"
-
-  private val makeService: IO[GameService] =
-    (InMemoryGameRepository.make, GameHub.make, TestIdSource.make).mapN((repo, hub, ids) =>
-      GameService(repo, hub, ids, Clock[IO])
-    )
-
-  private val makeApp: IO[Http4sApp] = makeService.map(svc => App(Edge(GameRoutes(svc))))
-
-  /** A route table under test: `call` runs a request in memory and returns status and JSON body. */
-  final private class App(app: HttpApp[IO]):
-    def call(
-        method: Method,
-        path: String,
-        token: Option[String] = None,
-        body: Option[Json] = None,
-    ): IO[(Status, Json)] =
-      val base      = Request[IO](method, Uri.unsafeFromString(Base + path))
-      val withToken = token.fold(base)(t => base.putHeaders(Header.Raw(ci"X-Player-Token", t)))
-      val req       = body.fold(withToken)(b => withToken.withEntity(b))
-      app.run(req).flatMap(res =>
-        res.bodyText.compile.string.map(s => (res.status, parse(s).getOrElse(Json.Null)))
-      )
-
-    def raw(req: Request[IO]): IO[Response[IO]] = app.run(req)
-
-    def raw(path: String, token: Option[String], text: String): IO[(Status, Json)] =
-      val base = Request[IO](Method.POST, Uri.unsafeFromString(Base + path)).withEntity(text)
-      val req  = token.fold(base)(t => base.putHeaders(Header.Raw(ci"X-Player-Token", t)))
-      app.run(req).flatMap(res =>
-        res.bodyText.compile.string.map(s => (res.status, parse(s).getOrElse(Json.Null)))
-      )
-  end App
-  private type Http4sApp = App
-
-  private def json(s: String): Json = parse(s).getOrElse(fail(s"bad json literal: $s"))
-
-  private def str(j: Json, field: String): String =
-    j.hcursor.get[String](field).getOrElse(fail(s"no $field in $j"))
-
-  private case class Players(
-      app: App,
-      gameId: String,
-      code: String,
-      ana: (String, String),
-      bea: (String, String),
-  )
-
-  /** Ana creates a game, Bea joins; nobody has started it yet. Tuples are (playerId, token). */
-  private def lobby: IO[Players] =
-    for
-      app <- makeApp
-      c   <- app.call(Method.POST, "/games", body = Some(json("""{"playerName":"Ana"}""")))
-      code = str(c._2, "joinCode")
-      j <- app.call(
-        Method.POST,
-        "/games/join",
-        body = Some(json(s"""{"joinCode":"$code","playerName":"Bea"}""")),
-      )
-    yield Players(
-      app,
-      str(c._2, "gameId"),
-      code,
-      (str(c._2, "playerId"), str(c._2, "playerToken")),
-      (str(j._2, "playerId"), str(j._2, "playerToken")),
-    )
-
-  private def started: IO[Players] =
-    lobby.flatTap(p => p.app.call(Method.POST, s"/games/${p.gameId}/start", Some(p.ana._2)))
-
-  private def score(p: Players, by: String, forPlayer: String, category: String, points: Json) =
-    p.app.call(
-      Method.POST,
-      s"/games/${p.gameId}/scores",
-      Some(by),
-      Some(json(s"""{"playerId":"$forPlayer","category":"$category","points":${points.noSpaces}}""")),
-    )
-
-  private def code(r: (Status, Json)): (Status, String) = (r._1, str(r._2, "code"))
+class GameRoutesSuite extends CatsEffectSuite, RouteFixtures:
 
   test("category names are UPPER_SNAKE_CASE"):
     assertEquals(
@@ -176,6 +93,8 @@ class GameRoutesSuite extends CatsEffectSuite:
     yield
       assertEquals(r._1, Status.Ok)
       assertEquals(str(r._2, "status"), "LOBBY")
+      assertEquals(r._2.hcursor.get[Json]("round"), Right(Json.Null))
+      assertEquals(r._2.hcursor.get[Json]("moves"), Right(Json.arr()))
       assert(!r._2.noSpaces.contains("token"), r._2.noSpaces)
 
   test("started 2-player game view matches the expected JSON"):
@@ -184,19 +103,20 @@ class GameRoutesSuite extends CatsEffectSuite:
       r <- p.app.call(Method.GET, s"/games/${p.gameId}", Some(p.bea._2))
     yield
       val sheet = (id: String) =>
-        s"""{"playerId":"$id","boxes":{},"extraYams":null,"upperTotal":0,"bonus":0,"lowerTotal":0,"total":0}"""
+        s"""{"playerId":"$id","boxes":{},"extraYams":null,"upperTotal":0,"bonus":0,"lowerTotal":0,"total":0,
+           |"owed":0}""".stripMargin
       assertEquals(
         r._2,
         json(
           s"""{"id":"00000000-0000-0001-0000-000000000001","joinCode":"AAAAAD","status":"IN_PROGRESS",
              |"hostId":"00000000-0000-0002-0000-000000000002",
-             |"players":[{"id":"00000000-0000-0002-0000-000000000002","name":"Ana"},
-             |{"id":"00000000-0000-0002-0000-000000000005","name":"Bea"}],
+             |"players":[{"id":"00000000-0000-0002-0000-000000000002","name":"Ana","hasPhone":true},
+             |{"id":"00000000-0000-0002-0000-000000000005","name":"Bea","hasPhone":true}],
              |"currentPlayerId":"00000000-0000-0002-0000-000000000002",
              |"sheets":[${sheet("00000000-0000-0002-0000-000000000002")},${sheet(
               "00000000-0000-0002-0000-000000000005"
             )}],
-             |"lastAction":null}""".stripMargin
+             |"lastAction":null,"round":1,"moves":[]}""".stripMargin
         ),
       )
 
@@ -381,8 +301,6 @@ class GameRoutesSuite extends CatsEffectSuite:
       _ <- Category.values.toList.traverse_(cat => score(p, tok, pid, catName(cat), Json.fromInt(0)))
       r <- score(p, tok, pid, "CHANCE", Json.fromInt(0))
     yield assertEquals(code(r), (Status.Conflict, "GAME_FINISHED"))
-
-  private def catName(c: Category): String = yams.server.json.Codecs.categoryName(c)
 
   test("GAME_FULL and NAME_TAKEN 409"):
     for
@@ -586,8 +504,20 @@ class GameRoutesSuite extends CatsEffectSuite:
         Some(p.ana._2),
         Some(json(s"""{"playerId":"${p.ana._1}"}""")),
       )
-      result <- p.app.call(Method.GET, s"/games/${p.gameId}/result", Some(p.ana._2))
-    yield List(again, start, join, scored, extra, undo, result).foreach: r =>
+      result  <- p.app.call(Method.GET, s"/games/${p.gameId}/result", Some(p.ana._2))
+      correct <- p.app.call(
+        Method.POST,
+        s"/games/${p.gameId}/corrections",
+        Some(p.ana._2),
+        Some(json(s"""{"playerId":"${p.ana._1}","category":"ONES","seen":3,"points":null}""")),
+      )
+      rewind <- p.app.call(
+        Method.POST,
+        s"/games/${p.gameId}/rewind",
+        Some(p.ana._2),
+        Some(json("""{"to":1,"latest":1}""")),
+      )
+    yield List(again, start, join, scored, extra, undo, result, correct, rewind).foreach: r =>
       assertEquals(code(r), (Status.Conflict, "GAME_CANCELLED"))
 
   test("cancel on a finished game is GAME_FINISHED 409"):
@@ -600,6 +530,20 @@ class GameRoutesSuite extends CatsEffectSuite:
       )
       r <- p.app.call(Method.POST, s"/games/${p.gameId}/cancel", Some(p.ana._2))
     yield assertEquals(code(r), (Status.Conflict, "GAME_FINISHED"))
+
+  test("PLAYER_NOT_REMOVABLE maps to 409"):
+    val r = ErrorMapping.toResponse(AppError.Domain(DomainError.PlayerNotRemovable))
+    assertEquals(r.status, Status.Conflict)
+    r.as[Json].map(b => assertEquals(b, json("""{"code":"PLAYER_NOT_REMOVABLE","details":{}}""")))
+
+  test("a player added by name is marked as having no phone"):
+    val host  = Player(PlayerId(new UUID(0L, 1L)), ok(PlayerName.parse("Ana")))
+    val added = Player(PlayerId(new UUID(0L, 2L)), ok(PlayerName.parse("Bea")))
+    val lobby = Game.create(GameId(new UUID(1L, 1L)), ok(JoinCode.parse("K7P2QX")), host)
+    val view  = GameView.from(ok(lobby.addPlayer(host.id, added)))
+    assertEquals(view.players.map(_.hasPhone), List(true, false))
+
+  private def ok[A](e: Either[DomainError, A]): A = e.fold(err => fail(s"unexpected: $err"), identity)
 
   test("GAME_CANCELLED maps to 409"):
     val r = ErrorMapping.toResponse(AppError.Domain(DomainError.GameCancelled))

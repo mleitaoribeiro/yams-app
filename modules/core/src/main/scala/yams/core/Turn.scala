@@ -9,6 +9,7 @@ package yams.core
  * @param played
  *   who has already taken their turn in this round
  * @param current
- *   whose turn it is; once the game is finished, who scored last
+ *   whose turn it is; once the game is finished nobody is to play, and this only keeps naming a player who is
+ *   still in the game
  */
 final case class Turn(round: Int, played: Set[PlayerId], current: PlayerId)

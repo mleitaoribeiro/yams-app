@@ -117,6 +117,38 @@ class GameServiceSuite extends CatsEffectSuite:
       assertEquals(outcomes.collect { case Left(e) => e }, List(AppError.Domain(DomainError.StaleTurn)))
       assertEquals(game.currentPlayer.map(_.id), Some(bea.playerId))
 
+  test("two phones correcting the same box at once: one succeeds, one is STALE_TURN"):
+    for
+      svc        <- makeService
+      (ana, bea) <- startedGame(svc)
+      _          <- ok(svc.score(ana.gameId, ana.token, ana.playerId, Category.Sixes, 18))
+      results    <- (
+        svc.correct(ana.gameId, ana.token, ana.playerId, Category.Sixes, 18, Some(12)),
+        svc.correct(ana.gameId, bea.token, ana.playerId, Category.Sixes, 18, Some(24)),
+      ).parTupled
+    yield
+      val outcomes = List(results._1, results._2)
+      assertEquals(outcomes.count(_.isRight), 1)
+      assertEquals(outcomes.collect { case Left(e) => e }, List(AppError.Domain(DomainError.StaleTurn)))
+
+  // Alone, the same player is up again straight away: only the round tells the two entries apart.
+  test("two phones entering the same roll in different boxes: one succeeds, one is STALE_TURN"):
+    val round1 = Entry.Turn(Some(1))
+    for
+      svc     <- makeService
+      ana     <- ok(svc.create("Ana"))
+      _       <- ok(svc.start(ana.gameId, ana.token))
+      results <- (
+        svc.score(ana.gameId, ana.token, ana.playerId, Category.Chance, 20, round1),
+        svc.score(ana.gameId, ana.token, ana.playerId, Category.ThreeOfAKind, 20, round1),
+      ).parTupled
+      game <- ok(svc.view(ana.gameId, ana.token))
+    yield
+      val outcomes = List(results._1, results._2)
+      assertEquals(outcomes.count(_.isRight), 1)
+      assertEquals(outcomes.collect { case Left(e) => e }, List(AppError.Domain(DomainError.StaleTurn)))
+      assertEquals(game.play.map(_.moves.size), Some(1))
+
   test("a failed transition leaves the stored game untouched"):
     TestControl.executeEmbed:
       for

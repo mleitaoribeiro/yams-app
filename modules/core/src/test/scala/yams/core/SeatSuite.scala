@@ -71,6 +71,10 @@ class SeatSuite extends FunSuite, GameFixtures:
     assertEquals(lobby.players, Vector(a, b, withoutPhone(c)))
     assertEquals(ok(lobby.removePlayer(b.id, c.id)), lobbyOf(2))
 
+  test("an added player has no phone, whatever was passed"):
+    List(lobbyOf(2), started(2)).foreach: game =>
+      assertEquals(ok(game.addPlayer(a.id, c)).players, Vector(a, b, withoutPhone(c)))
+
   test("a new player can be removed, and the turn passes on if it was theirs"):
     val game    = crossOut(withPhoneless, 1)
     val waiting = ok(game.removePlayer(b.id, c.id))

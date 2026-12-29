@@ -26,9 +26,11 @@ object GameRoutes:
   private val TokenHeader = ci"X-Player-Token"
 
   /** Routes over `service`; serve them through [[Edge]], which turns unexpected failures into a 500. */
-  def apply(service: GameService): HttpRoutes[IO] = HttpRoutes.of[IO](handler(service))
+  def apply(service: GameService): HttpRoutes[IO] =
+    HttpRoutes.of[IO](games(service).orElse(plays(service)))
 
-  private def handler(service: GameService): PartialFunction[Request[IO], IO[Response[IO]]] =
+  /** Creating, joining, reading, starting and cancelling games. */
+  private def games(service: GameService): PartialFunction[Request[IO], IO[Response[IO]]] =
     case req @ POST -> Root / "api" / "v1" / "games" =>
       decode[CreateGameRequest](req).flatMap:
         case Left(bad) => IO.pure(bad)
@@ -45,22 +47,31 @@ object GameRoutes:
       member(req, id)((game, token) => service.view(game, token).map(snapshot))
     case req @ GET -> Root / "api" / "v1" / "games" / id / "result" =>
       member(req, id)((game, token) => service.result(game, token).map(result(wantsText(req))))
+  end games
+
+  /** What changes the sheets of a started game. */
+  private def plays(service: GameService): PartialFunction[Request[IO], IO[Response[IO]]] =
     case req @ POST -> Root / "api" / "v1" / "games" / id / "scores" =>
-      member(req, id): (game, token) =>
-        decode[ScoreRequest](req).flatMap:
-          case Left(bad) => IO.pure(bad)
-          case Right(b)  => service.score(game, token, b.playerId, b.category, b.points).map(snapshot)
+      command[ScoreRequest](req, id): (game, token, b) =>
+        service.score(game, token, b.playerId, b.category, b.points, b.as)
     case req @ POST -> Root / "api" / "v1" / "games" / id / "extra-yams" =>
-      member(req, id): (game, token) =>
-        decode[ExtraYamsRequest](req).flatMap:
-          case Left(bad) => IO.pure(bad)
-          case Right(b)  => service.extraYams(game, token, b.playerId, b.crossOut).map(snapshot)
+      command[ExtraYamsRequest](req, id): (game, token, b) =>
+        service.extraYams(game, token, b.playerId, b.crossOut, b.as)
+    case req @ POST -> Root / "api" / "v1" / "games" / id / "corrections" =>
+      command[CorrectionRequest](req, id): (game, token, b) =>
+        service.correct(game, token, b.playerId, b.category, b.seen, b.points)
+    case req @ POST -> Root / "api" / "v1" / "games" / id / "rewind" =>
+      command[RewindRequest](req, id)((game, token, b) => service.rewind(game, token, b.to, b.latest))
     case req @ POST -> Root / "api" / "v1" / "games" / id / "undo" =>
-      member(req, id): (game, token) =>
-        decode[UndoRequest](req).flatMap:
-          case Left(bad) => IO.pure(bad)
-          case Right(b)  => service.undo(game, token, b.playerId).map(snapshot)
-  end handler
+      command[UndoRequest](req, id)((game, token, b) => service.undo(game, token, b.playerId))
+  end plays
+
+  /** A member's request whose body is an `A`, answered with the game it leads to. */
+  private def command[A: Decoder](req: Request[IO], rawId: String)(
+      run: (GameId, PlayerToken, A) => IO[Either[AppError, Game]]
+  ): IO[Response[IO]] =
+    member(req, rawId): (game, token) =>
+      decode[A](req).flatMap(_.fold(IO.pure, run(game, token, _).map(snapshot)))
 
   /** Resolves the game id and token of a request, answering 404/401 when they are missing or malformed. */
   private def member(req: Request[IO], rawId: String)(

@@ -40,7 +40,8 @@ has the full setup, configuration, a walkthrough of a two-player game with `curl
 - Score each category with rule checks: allowed points per box, no box filled twice, turn order, crossing
   a box out with 0.
 - Upper-section bonus, extra Yams (+50, another box set to 0), totals and ranking computed for you.
-- Undo the most recent action, guarded so a stale screen cannot undo someone else's move.
+- Correct or empty any filled box, refill owed boxes out of turn, and rewind any number of moves, all
+  guarded so a stale screen cannot change the wrong thing.
 - The host can cancel a game for everyone; any player can leave the screen and come back later.
 - Live updates over WebSocket: every player receives the full game snapshot after each change.
 - Printable final result (`Accept: text/plain`).
@@ -131,8 +132,10 @@ All paths are under `/api/v1`. JSON fields are `camelCase`. Categories are `UPPE
 | POST   | `/games/{gameId}/start`      | none (host only)                      | game snapshot                    |
 | POST   | `/games/{gameId}/cancel`     | none (host only)                      | game snapshot, status `CANCELLED` |
 | GET    | `/games/{gameId}`            | none                                  | game snapshot                    |
-| POST   | `/games/{gameId}/scores`     | `{playerId, category, points}`        | game snapshot                    |
-| POST   | `/games/{gameId}/extra-yams` | `{playerId, crossOut}`                | game snapshot                    |
+| POST   | `/games/{gameId}/scores`     | `{playerId, category, points, catchUp?, round?, owed?}` | game snapshot  |
+| POST   | `/games/{gameId}/extra-yams` | `{playerId, crossOut, catchUp?, round?, owed?}` | game snapshot          |
+| POST   | `/games/{gameId}/corrections` | `{playerId, category, seen, points}` | game snapshot                    |
+| POST   | `/games/{gameId}/rewind`     | `{to, latest}`                        | game snapshot                    |
 | POST   | `/games/{gameId}/undo`       | `{playerId}`                          | game snapshot                    |
 | GET    | `/games/{gameId}/result`     | none (finished games)                 | ranking + sheets, or plain text  |
 | GET    | `/games/{gameId}/live`       | WebSocket, `?token=<playerToken>`     | a snapshot after every change    |
@@ -141,9 +144,25 @@ All paths are under `/api/v1`. JSON fields are `camelCase`. Categories are `UPPE
 `X-Player-Token` header, or it is refused with `401 UNAUTHORIZED`. The WebSocket takes it as the `token`
 query parameter, because browsers cannot set headers on WebSocket requests.
 
-**Stale screens.** `scores` and `extra-yams` name the player whose turn the sender sees. `undo` names the
-player of the most recent action the sender sees. If the game moved on in the meantime, the request is
+**Catching up.** A player owes boxes (`owed` on their sheet) after one of theirs is emptied, or when they
+join late. With `catchUp: true` a score or extra Yams fills an owed box, in or out of turn, and passes no
+turn. Without it, `playerId` must be the player whose turn it is.
+
+**Corrections and rewind.** Any player may correct any filled box: `seen` is its current value and `points`
+the new one, or `null` to empty it. `points` must always be present. `rewind` reverts the move numbered
+`to` and every later one; `latest` is the number of the most recent move. `undo` reverts only the latest
+move, and not a correction.
+
+**Stale screens.** `scores` and `extra-yams` say what the sender saw: `round` for a turn, `owed` for a
+catch-up (both optional, unchecked when absent). `corrections` sends `seen`, `rewind` sends `latest`, and
+`undo` names the player of the most recent move. If the game moved on in the meantime, the request is
 refused with `409 STALE_TURN` instead of changing someone else's sheet.
+
+**Snapshot.** Besides the sheets and `currentPlayerId`, it carries `hasPhone` on each player, `owed` on each
+sheet, the `round` (`null` outside a started game) and `moves`, oldest first:
+`{number, type, playerId, enteredBy, category, points?, before?}` with `type` `SCORED`, `EXTRA_YAMS` (its
+`category` is the crossed-out box) or `CORRECTED` (no `points` when the box was emptied). `lastAction` is
+kept for older apps and is `null` while the latest move is a correction.
 
 ```bash
 curl -X POST localhost:8080/api/v1/games/$GAME_ID/scores \
@@ -161,9 +180,9 @@ Every error has the body `{"code": "...", "details": {...}}`. Request bodies are
 | 401 | `UNAUTHORIZED`, `UNKNOWN_PLAYER` |
 | 403 | `NOT_HOST` |
 | 404 | `UNKNOWN_GAME`, `NOT_FOUND` |
-| 409 | `STALE_TURN`, `CATEGORY_ALREADY_FILLED`, `NAME_TAKEN`, `GAME_FULL`, `GAME_ALREADY_STARTED`, `GAME_NOT_STARTED`, `GAME_FINISHED`, `GAME_NOT_FINISHED`, `GAME_CANCELLED`, `NOTHING_TO_UNDO` |
+| 409 | `STALE_TURN`, `CATEGORY_ALREADY_FILLED`, `NAME_TAKEN`, `GAME_FULL`, `GAME_ALREADY_STARTED`, `GAME_NOT_STARTED`, `GAME_FINISHED`, `GAME_NOT_FINISHED`, `GAME_CANCELLED`, `NOTHING_TO_UNDO`, `STALE_PLAYERS` |
 | 413 | `PAYLOAD_TOO_LARGE` |
-| 422 | `INVALID_POINTS` (with `details.category` and `details.value`), `EXTRA_YAMS_NOT_ALLOWED` |
+| 422 | `INVALID_POINTS` (with `details.category` and `details.value`), `EXTRA_YAMS_NOT_ALLOWED`, `CORRECTION_NOT_ALLOWED` (with `details.category`) |
 | 500 | `INTERNAL_ERROR` (logged on the server; no internals in the body) |
 
 ## Development

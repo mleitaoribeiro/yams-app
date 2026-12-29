@@ -15,11 +15,17 @@ final case class CreateGameRequest(playerName: String)
 /** `POST /games/join`. */
 final case class JoinGameRequest(joinCode: String, playerName: String)
 
-/** `POST /games/{id}/scores`; `playerId` is the player whose turn the sender sees. */
-final case class ScoreRequest(playerId: PlayerId, category: Category, points: Int)
+/** `POST /games/{id}/scores`; `playerId` is the player scored for, `as` what the sender saw of them. */
+final case class ScoreRequest(playerId: PlayerId, category: Category, points: Int, as: Entry)
 
-/** `POST /games/{id}/extra-yams`; `playerId` is the player whose turn the sender sees. */
-final case class ExtraYamsRequest(playerId: PlayerId, crossOut: Category)
+/** `POST /games/{id}/extra-yams`; `playerId` and `as` as in [[ScoreRequest]]. */
+final case class ExtraYamsRequest(playerId: PlayerId, crossOut: Category, as: Entry)
+
+/** `POST /games/{id}/corrections`; `seen` is what the sender sees in the box, no `points` empties it. */
+final case class CorrectionRequest(playerId: PlayerId, category: Category, seen: Int, points: Option[Int])
+
+/** `POST /games/{id}/rewind`: move numbers, `latest` being the most recent one the sender sees. */
+final case class RewindRequest(to: Int, latest: Int)
 
 /** `POST /games/{id}/undo`; `playerId` is the player whose action the sender sees as the most recent. */
 final case class UndoRequest(playerId: PlayerId)
@@ -31,7 +37,7 @@ final case class JoinedResponse(gameId: UUID, joinCode: String, playerId: UUID, 
 final case class ErrorBody(code: String, details: io.circe.Json)
 
 /** A player as listed in a game. */
-final case class PlayerView(id: UUID, name: String)
+final case class PlayerView(id: UUID, name: String, hasPhone: Boolean)
 
 /** The extra Yams of a sheet: the box it crossed out. */
 final case class ExtraYamsView(crossOut: Category)
@@ -45,6 +51,7 @@ final case class SheetView(
     bonus: Int,
     lowerTotal: Int,
     total: Int,
+    owed: Int,
 )
 
 /** The most recent score or extra Yams; only the fields of its `type` are present. */
@@ -57,6 +64,17 @@ final case class LastActionView(
     crossOut: Option[Category],
 )
 
+/** One move of the history; `points` and `before` are present only when its `type` has them. */
+final case class MoveView(
+    number: Int,
+    `type`: String,
+    playerId: UUID,
+    enteredBy: UUID,
+    category: Category,
+    points: Option[Int],
+    before: Option[Int],
+)
+
 /** The full snapshot of a game, as every player sees it. Never contains tokens. */
 final case class GameView(
     id: UUID,
@@ -67,6 +85,8 @@ final case class GameView(
     currentPlayerId: Option[UUID],
     sheets: List[SheetView],
     lastAction: Option[LastActionView],
+    round: Option[Int],
+    moves: List[MoveView],
 )
 
 object GameView:
@@ -84,16 +104,19 @@ object GameView:
       joinCode = game.joinCode.value,
       status = status,
       hostId = host.value,
-      players = game.players.toList.map(p => PlayerView(p.id.value, p.name.value)),
+      players = game.players.toList.map(p => PlayerView(p.id.value, p.name.value, p.hasPhone)),
       currentPlayerId = game.currentPlayer.map(_.id.value),
       sheets = game.play.toList.flatMap(sheetViews),
       lastAction = game.play.flatMap(_.latest).flatMap(lastView),
+      round = game.play.map(_.board.turn.round),
+      moves = game.play.toList.flatMap(_.moves.map(moveView)),
     )
 
   private def sheetViews(play: Play): List[SheetView] =
-    play.players.toList.map(p => sheetView(p.id, play.board.sheetOf(p.id)))
+    play.players.toList.map(p => sheetView(p.id, play.board))
 
-  private def sheetView(id: PlayerId, sheet: ScoreSheet): SheetView =
+  private def sheetView(id: PlayerId, board: Board): SheetView =
+    val sheet = board.sheetOf(id)
     SheetView(
       playerId = id.value,
       boxes = Category.values.toList.flatMap(c => sheet.get(c).map(p => (c, p.value))),
@@ -102,6 +125,7 @@ object GameView:
       bonus = sheet.bonus,
       lowerTotal = sheet.lowerTotal,
       total = sheet.total,
+      owed = board.owed(id),
     )
 
   /** `None` for a correction, which apps that read `lastAction` cannot describe. */
@@ -123,6 +147,22 @@ object GameView:
           LastActionView("EXTRA_YAMS", last.player.value, last.enteredBy.value, None, None, Some(crossOut))
         )
       case _: Action.Corrected => None
+
+  private def moveView(move: Move): MoveView =
+    def view(kind: String, category: Category, points: Option[Points], before: Option[Points]) =
+      MoveView(
+        move.number,
+        kind,
+        move.player.value,
+        move.enteredBy.value,
+        category,
+        points.map(_.value),
+        before.map(_.value),
+      )
+    move.action match
+      case Action.Scored(category, points)           => view("SCORED", category, Some(points), None)
+      case Action.ExtraYams(crossOut)                => view("EXTRA_YAMS", crossOut, None, None)
+      case Action.Corrected(category, before, after) => view("CORRECTED", category, after, Some(before))
 end GameView
 
 /** One line of the final ranking; tied players share a `place`. */
