@@ -25,6 +25,8 @@ play; and phones locked between turns. The app must keep up with the table inste
 6. **Keep the screen on** while the score sheet is open.
 7. 1 to 6 also work in the offline game (one phone keeps the sheet), with the same rules.
 
+The host's only special powers stay the ones they have today: starting the game and cancelling it.
+
 ## Non-goals
 
 - Redo after a rewind.
@@ -161,12 +163,12 @@ same game. The game keeps, for each move, the sheets and turn state from before 
 
 ### Players without a phone
 
-- Only the **host** can add one, by name, in the waiting room and in progress; not once finished. The
+- **Any player** can add one, by name, in the waiting room and in progress; not once finished. The
   name rules (1–20 characters, unique ignoring case) and the 20-player limit apply.
 - They take the last seat; the arrows move them. They have no token, so nobody can act *as* them; anyone
   enters scores *for* them, as is already the case for every player.
 - Added during the game, they have not taken their turn in the current round.
-- The host can **remove** a player without a phone, in case of a typo, in the waiting room or during the
+- Any player can **remove** a player without a phone, in case of a typo, in the waiting room or during the
   game as long as no move in the history is theirs. Otherwise `PLAYER_NOT_REMOVABLE`, as for any player
   with a phone. If it was their turn, the turn passes; if everyone else's sheet is full, the game finishes.
   The last remaining player cannot be removed. **(call)**
@@ -186,8 +188,8 @@ old app will meet the new server.
 | POST | `/games/{id}/rewind` | any player | `{to, latest}` (move numbers) |
 | POST | `/games/{id}/undo` | any player | for old apps: reverts the latest move; `STALE_TURN` if that is a correction |
 | PUT | `/games/{id}/order` | any player | `{playerIds, seen}` (both full orders) |
-| POST | `/games/{id}/players` | host | `{playerName}` |
-| DELETE | `/games/{id}/players/{playerId}` | host | none |
+| POST | `/games/{id}/players` | any player | `{playerName}` |
+| DELETE | `/games/{id}/players/{playerId}` | any player | none |
 
 All return the game snapshot. `GameView` gains:
 
@@ -210,14 +212,14 @@ New error codes, each with an HTTP mapping and a message in both languages: `COR
 ### Waiting room
 
 Everyone has ↑ ↓ beside each name, as in the offline setup, and sees the list change live, with
-"(sem telemóvel)" beside players without a phone. The host also has ✕ on those players and, below the
-list, a name field with **Juntar jogador sem telemóvel**.
+"(sem telemóvel)" beside players without a phone. Those players also have ✕ and, below the
+list, there is a name field with **Juntar jogador sem telemóvel**.
 
 ### Score sheet
 
 ```
              | Ana (tu) | Rui   | Avó   |
-             |  ←  →    | ←  →  | ←  →  | ＋ |     arrows: everyone; ＋: host only
+             |  ←  →    | ←  →  | ←  →  | ＋ |     for every player
  Triângulo   |   ＋     |  22   |  ＋   |
  Quadrado    |   18     |   ·   |  ＋   |
 ```
@@ -230,9 +232,9 @@ list, a name field with **Juntar jogador sem telemóvel**.
   closes the list. Every player can do it, as with the arrows, and the same rule applies: the current turn
   stays where it is. The list stays open when the turn passes, and closes if the players or their order
   change. The names in the waiting room and in the offline setup open the same list. **(call)**
-- **＋ column** at the right end of the names opens a small sheet: a name field and **Juntar**. Host only. In the
-  same place as the arrows, the host also sees, on a player without a phone who can still be removed, a ✕ with a
-  confirmation.
+- **＋ column** at the right end of the names opens a small sheet: a name field and **Juntar**. In the
+  same place as the arrows, a player without a phone who can still be removed also has a ✕, with a
+  confirmation. Every player can add and remove.
 - **Empty boxes** show ＋ for the current player, as today, and for any player who owes boxes. Under the
   name of a player who owes, a short note: "faltam 2".
 - **Filled boxes** are tappable. They open the entry sheet titled "Corrigir · Ana · Quadrado", showing the
@@ -272,7 +274,7 @@ it needs iOS 16.4, or 18.4 when opened from the home screen icon.
 ## Offline game
 
 The offline engine is a port of `core` and gets the same rules, tested with the same examples. There is no
-host: the phone can do everything. The setup screen already adds and orders players; arrows, ＋ and ✕ appear
+host and no cancel, as today. The setup screen already adds and orders players; arrows, ＋ and ✕ appear
 in the game too. Nobody is marked "(sem telemóvel)", since there is only one phone. Player ids are never
 reused after a removal.
 
