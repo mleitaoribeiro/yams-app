@@ -84,6 +84,26 @@ final class GameService(repo: GameRepository, hub: GameHub, ids: IdSource, clock
   def undo(id: GameId, token: PlayerToken, expected: PlayerId): IO[Either[AppError, Game]] =
     write(id, token)((game, by) => game.undo(by, expected))
 
+  /** Seats the players in `order`; `seen` is the order the sender sees. */
+  def reorder(
+      id: GameId,
+      token: PlayerToken,
+      order: Vector[PlayerId],
+      seen: Vector[PlayerId],
+  ): IO[Either[AppError, Game]] =
+    write(id, token)((game, by) => game.reorder(by, order, seen))
+
+  /** Adds a player called `name` who has no phone, and so gets no token: nobody can act as them. */
+  def addPlayer(id: GameId, token: PlayerToken, name: String): IO[Either[AppError, Game]] =
+    PlayerName.parse(name) match
+      case Left(e)    => IO.pure(Left(AppError.Domain(e)))
+      case Right(who) =>
+        ids.playerId.flatMap(added => write(id, token)((game, by) => game.addPlayer(by, Player(added, who))))
+
+  /** Removes `player`, who has no phone and has not played. */
+  def removePlayer(id: GameId, token: PlayerToken, player: PlayerId): IO[Either[AppError, Game]] =
+    write(id, token)((game, by) => game.removePlayer(by, player))
+
   /** The finished game with its ranking. */
   def result(id: GameId, token: PlayerToken): IO[Either[AppError, (Game, List[Standing])]] =
     view(id, token).map(_.flatMap(g => g.ranking.bimap(AppError.Domain(_), (g, _))))

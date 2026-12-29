@@ -4,6 +4,9 @@ import yams.core.*
 
 import io.circe.*
 
+import java.util.UUID
+import scala.util.Try
+
 /** Circe codecs of the wire types; they live here so `core` stays free of JSON. */
 object Codecs:
 
@@ -36,6 +39,21 @@ object Codecs:
     Decoder.decodeString.emap(s => byName.get(s).toRight(s"Unknown category"))
 
   given Decoder[PlayerId] = Decoder.decodeUUID.map(PlayerId(_))
+
+  // No player has the nil UUID: the ids handed out are random ones.
+  private val nobody = PlayerId(new UUID(0L, 0L))
+
+  /**
+   * The id of the player a command is about. A malformed one reads as an id nobody has, so the rules answer
+   * it like any other player who is not in the game, after the same checks.
+   */
+  def targetId(raw: String): PlayerId = Try(UUID.fromString(raw)).fold(_ => nobody, PlayerId(_))
+
+  given Decoder[ReorderRequest] = Decoder.forProduct2("playerIds", "seen")(
+    (order: Vector[String], seen: Vector[String]) => ReorderRequest(order.map(targetId), seen.map(targetId))
+  )
+
+  given Decoder[AddPlayerRequest] = Decoder.forProduct1("playerName")(AddPlayerRequest.apply)
 
   given Decoder[CreateGameRequest] = Decoder.forProduct1("playerName")(CreateGameRequest.apply)
   given Decoder[JoinGameRequest]   = Decoder.forProduct2("joinCode", "playerName")(JoinGameRequest.apply)
@@ -84,7 +102,7 @@ object Codecs:
 
   given Encoder[SheetView] = Encoder.AsObject.instance(s =>
     JsonObject(
-      "playerId"   -> Encoder[java.util.UUID].apply(s.playerId),
+      "playerId"   -> Encoder[UUID].apply(s.playerId),
       "boxes"      -> Json.fromFields(s.boxes.map((c, p) => categoryName(c) -> Json.fromInt(p))),
       "extraYams"  -> Encoder[Option[ExtraYamsView]].apply(s.extraYams),
       "upperTotal" -> Json.fromInt(s.upperTotal),

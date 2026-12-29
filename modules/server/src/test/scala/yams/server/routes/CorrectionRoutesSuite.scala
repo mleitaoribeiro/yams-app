@@ -23,9 +23,8 @@ class CorrectionRoutesSuite extends CatsEffectSuite, RouteFixtures:
     s"""{"playerId":"${who._1}","crossOut":"ONES"$more}"""
 
   private def correction(who: (String, String), category: String, seen: Int, points: Option[Int]) =
-    s"""{"playerId":"${who._1}","category":"$category","seen":$seen,"points":${points.fold("null")(
-        _.toString
-      )}}"""
+    val value = points.fold("null")(_.toString)
+    s"""{"playerId":"${who._1}","category":"$category","seen":$seen,"points":$value}"""
 
   /** Ana has entered `ana` in `box`, Bea 20 in Chance; it is Ana's turn in round 2. */
   private def oneRound(box: String, ana: Int): IO[Players] =
@@ -119,6 +118,17 @@ class CorrectionRoutesSuite extends CatsEffectSuite, RouteFixtures:
       p <- oneRound("SIXES", 18)
       r <- send(p, "corrections", correction(p.ana, "SIXES", 12, Some(24)))
     yield assertEquals(code(r), staleTurn)
+
+  // An old app does not know corrections: what it offers to undo is an older move.
+  test("undo right after a correction is STALE_TURN and reverts nothing"):
+    for
+      p     <- oneRound("SIXES", 18)
+      _     <- send(p, "corrections", correction(p.ana, "SIXES", 18, Some(12)))
+      r     <- send(p, "undo", s"""{"playerId":"${p.ana._1}"}""")
+      after <- view(p)
+    yield
+      assertEquals(code(r), staleTurn)
+      assertEquals(boxes(after, 0), Right(json("""{"SIXES":12}""")))
 
   test("CORRECTION_NOT_ALLOWED 422 carries the category"):
     for

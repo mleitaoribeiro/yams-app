@@ -27,7 +27,7 @@ object GameRoutes:
 
   /** Routes over `service`; serve them through [[Edge]], which turns unexpected failures into a 500. */
   def apply(service: GameService): HttpRoutes[IO] =
-    HttpRoutes.of[IO](games(service).orElse(plays(service)))
+    HttpRoutes.of[IO](games(service).orElse(plays(service)).orElse(seats(service)))
 
   /** Creating, joining, reading, starting and cancelling games. */
   private def games(service: GameService): PartialFunction[Request[IO], IO[Response[IO]]] =
@@ -65,6 +65,19 @@ object GameRoutes:
     case req @ POST -> Root / "api" / "v1" / "games" / id / "undo" =>
       command[UndoRequest](req, id)((game, token, b) => service.undo(game, token, b.playerId))
   end plays
+
+  /** Who sits at the table, and where. */
+  private def seats(service: GameService): PartialFunction[Request[IO], IO[Response[IO]]] =
+    case req @ PUT -> Root / "api" / "v1" / "games" / id / "order" =>
+      command[ReorderRequest](req, id): (game, token, b) =>
+        service.reorder(game, token, b.playerIds, b.seen)
+    case req @ POST -> Root / "api" / "v1" / "games" / id / "players" =>
+      command[AddPlayerRequest](req, id): (game, token, b) =>
+        service.addPlayer(game, token, b.playerName)
+    case req @ DELETE -> Root / "api" / "v1" / "games" / id / "players" / player =>
+      member(req, id): (game, token) =>
+        service.removePlayer(game, token, Codecs.targetId(player)).map(snapshot)
+  end seats
 
   /** A member's request whose body is an `A`, answered with the game it leads to. */
   private def command[A: Decoder](req: Request[IO], rawId: String)(

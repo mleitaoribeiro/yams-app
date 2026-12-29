@@ -137,6 +137,9 @@ All paths are under `/api/v1`. JSON fields are `camelCase`. Categories are `UPPE
 | POST   | `/games/{gameId}/corrections` | `{playerId, category, seen, points}` | game snapshot                    |
 | POST   | `/games/{gameId}/rewind`     | `{to, latest}`                        | game snapshot                    |
 | POST   | `/games/{gameId}/undo`       | `{playerId}`                          | game snapshot                    |
+| PUT    | `/games/{gameId}/order`      | `{playerIds, seen}`                   | game snapshot                    |
+| POST   | `/games/{gameId}/players`    | `{playerName}`                        | game snapshot                    |
+| DELETE | `/games/{gameId}/players/{playerId}` | none                          | game snapshot                    |
 | GET    | `/games/{gameId}/result`     | none (finished games)                 | ranking + sheets, or plain text  |
 | GET    | `/games/{gameId}/live`       | WebSocket, `?token=<playerToken>`     | a snapshot after every change    |
 
@@ -153,10 +156,16 @@ the new one, or `null` to empty it. `points` must always be present. `rewind` re
 `to` and every later one; `latest` is the number of the most recent move. `undo` reverts only the latest
 move, and not a correction.
 
+**Seats and players without a phone.** Any player may, before the game is finished or cancelled, reorder
+the seats (`playerIds` is the new full order; the turn and the sheets stay as they are), add a player by name
+and remove one. An added player has `hasPhone: false` and no token, so the others enter their scores. Only a
+player without a phone, with no move in the history and not the last one left, can be removed.
+
 **Stale screens.** `scores` and `extra-yams` say what the sender saw: `round` for a turn, `owed` for a
 catch-up (both optional, unchecked when absent). `corrections` sends `seen`, `rewind` sends `latest`, and
 `undo` names the player of the most recent move. If the game moved on in the meantime, the request is
-refused with `409 STALE_TURN` instead of changing someone else's sheet.
+refused with `409 STALE_TURN` instead of changing someone else's sheet. `order` sends the order `seen`; if
+the seats changed, or a request is about a player who is not in the game, it is `409 STALE_PLAYERS`.
 
 **Snapshot.** Besides the sheets and `currentPlayerId`, it carries `hasPhone` on each player, `owed` on each
 sheet, the `round` (`null` outside a started game) and `moves`, oldest first:
@@ -180,7 +189,7 @@ Every error has the body `{"code": "...", "details": {...}}`. Request bodies are
 | 401 | `UNAUTHORIZED`, `UNKNOWN_PLAYER` |
 | 403 | `NOT_HOST` |
 | 404 | `UNKNOWN_GAME`, `NOT_FOUND` |
-| 409 | `STALE_TURN`, `CATEGORY_ALREADY_FILLED`, `NAME_TAKEN`, `GAME_FULL`, `GAME_ALREADY_STARTED`, `GAME_NOT_STARTED`, `GAME_FINISHED`, `GAME_NOT_FINISHED`, `GAME_CANCELLED`, `NOTHING_TO_UNDO`, `STALE_PLAYERS` |
+| 409 | `STALE_TURN`, `CATEGORY_ALREADY_FILLED`, `NAME_TAKEN`, `GAME_FULL`, `GAME_ALREADY_STARTED`, `GAME_NOT_STARTED`, `GAME_FINISHED`, `GAME_NOT_FINISHED`, `GAME_CANCELLED`, `NOTHING_TO_UNDO`, `STALE_PLAYERS`, `PLAYER_NOT_REMOVABLE` |
 | 413 | `PAYLOAD_TOO_LARGE` |
 | 422 | `INVALID_POINTS` (with `details.category` and `details.value`), `EXTRA_YAMS_NOT_ALLOWED`, `CORRECTION_NOT_ALLOWED` (with `details.category`) |
 | 500 | `INTERNAL_ERROR` (logged on the server; no internals in the body) |

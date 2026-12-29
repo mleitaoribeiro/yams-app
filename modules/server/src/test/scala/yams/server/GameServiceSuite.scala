@@ -126,10 +126,15 @@ class GameServiceSuite extends CatsEffectSuite:
         svc.correct(ana.gameId, ana.token, ana.playerId, Category.Sixes, 18, Some(12)),
         svc.correct(ana.gameId, bea.token, ana.playerId, Category.Sixes, 18, Some(24)),
       ).parTupled
+      game <- ok(svc.view(ana.gameId, ana.token))
     yield
       val outcomes = List(results._1, results._2)
       assertEquals(outcomes.count(_.isRight), 1)
       assertEquals(outcomes.collect { case Left(e) => e }, List(AppError.Domain(DomainError.StaleTurn)))
+      val winner = if results._1.isRight then 12 else 24
+      val box    = game.play.flatMap(_.board.sheetOf(ana.playerId).get(Category.Sixes))
+      assertEquals(box.map(_.value), Some(winner))
+      assertEquals(game.play.map(_.moves.size), Some(2))
 
   // Alone, the same player is up again straight away: only the round tells the two entries apart.
   test("two phones entering the same roll in different boxes: one succeeds, one is STALE_TURN"):

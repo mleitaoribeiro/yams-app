@@ -27,6 +27,12 @@ final case class CorrectionRequest(playerId: PlayerId, category: Category, seen:
 /** `POST /games/{id}/rewind`: move numbers, `latest` being the most recent one the sender sees. */
 final case class RewindRequest(to: Int, latest: Int)
 
+/** `PUT /games/{id}/order`: the new seating, and the one the sender sees. */
+final case class ReorderRequest(playerIds: Vector[PlayerId], seen: Vector[PlayerId])
+
+/** `POST /games/{id}/players`: someone who plays without a phone. */
+final case class AddPlayerRequest(playerName: String)
+
 /** `POST /games/{id}/undo`; `playerId` is the player whose action the sender sees as the most recent. */
 final case class UndoRequest(playerId: PlayerId)
 
