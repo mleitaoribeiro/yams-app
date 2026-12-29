@@ -17,6 +17,8 @@ const RELOAD_CODES = [
   'GAME_CANCELLED',
 ]
 
+const failure = (e: unknown): api.ApiError => (e instanceof api.ApiError ? e : new api.ApiError('UNKNOWN', 0))
+
 export interface OnlineGame {
   state: OnlineState
   create(name: string): Promise<void>
@@ -48,14 +50,19 @@ export function useOnlineGame(): OnlineGame {
   const playerToken = session?.playerToken
   const left = session?.left === true
 
-  // Counts applied views. A GET started before a newer view arrived must not overwrite it.
+  // Counts applied views and reloads. A reply asked for before a newer view arrived must not overwrite it.
   const viewSeq = useRef(0)
-  const busy = useRef(false)
+  // The session whose command is on its way. Every create, join, leave and return makes a new session, so
+  // a command left behind neither holds back nor ends one sent since.
+  const inFlight = useRef<Session | null>(null)
+  const isOpen = useCallback((s: Session) => stateRef.current.session === s, [])
 
   const applyView = useCallback((view: GameView, settles = false) => {
+    // A reply for a game left meanwhile; counting it would also drop the first view of the next game.
+    if (view.id !== stateRef.current.session?.gameId) return
     viewSeq.current += 1
     // A cancelled game is over for everyone: forget it here; the reducer sends us Home.
-    if (view.status === 'CANCELLED' && view.id === stateRef.current.session?.gameId) clearSession()
+    if (view.status === 'CANCELLED') clearSession()
     dispatch({ type: 'view', view, settles })
   }, [])
 
@@ -124,34 +131,58 @@ export function useOnlineGame(): OnlineGame {
     }
   }, [isFinished, isCurrent, latest, gameId, playerToken, live, view])
 
-  const failure = (e: unknown): api.ApiError => (e instanceof api.ApiError ? e : new api.ApiError('UNKNOWN', 0))
+  // Fetches the game anew; returns the failure, if it still matters. Only the newest reload counts.
+  const reload = useCallback(
+    async (s: Session): Promise<api.ApiError | null> => {
+      viewSeq.current += 1
+      const started = viewSeq.current
+      try {
+        const view = await api.getGame(s.gameId, s.playerToken)
+        if (isOpen(s) && viewSeq.current === started) applyView(view)
+        return null
+      } catch (e) {
+        return !isOpen(s) || goneIfMissing(e) ? null : failure(e)
+      }
+    },
+    [applyView, goneIfMissing, isOpen],
+  )
 
-  // One command at a time; `busy` is a ref so two calls in the same tick cannot both send.
+  // One command at a time; `inFlight` is a ref so two calls in the same tick cannot both send. It is released
+  // together with `pending`, before any reload, so a button that looks enabled always sends.
   const run = useCallback(
     async (call: (s: Session) => Promise<GameView>) => {
       const s = stateRef.current.session
-      if (s === null || busy.current) return
-      busy.current = true
+      if (s === null || inFlight.current === s) return
+      inFlight.current = s
+      const started = viewSeq.current
       dispatch({ type: 'pending' })
+      const release = () => {
+        if (inFlight.current === s) inFlight.current = null
+      }
       try {
-        applyView(await call(s), true)
+        const view = await call(s)
+        release()
+        // Nothing comes after a cancel, so that reply is never out of date.
+        if (view.status === 'CANCELLED' || (isOpen(s) && viewSeq.current === started)) {
+          applyView(view, true)
+        } else if (isOpen(s)) {
+          // A view arrived meanwhile, and nothing tells which of the two is newer. The command worked, so
+          // its caller need not wait for the reload, nor hear that it failed: live updates go on.
+          dispatch({ type: 'settled' })
+          void reload(s)
+        }
       } catch (e) {
+        release()
+        if (!isOpen(s)) return
         const error = failure(e)
         dispatch({ type: 'failed', error })
-        if (RELOAD_CODES.includes(error.code)) {
-          const started = viewSeq.current
-          try {
-            const view = await api.getGame(s.gameId, s.playerToken)
-            if (viewSeq.current === started) applyView(view)
-          } catch (e2) {
-            if (!goneIfMissing(e2)) dispatch({ type: 'failed', error: failure(e2) })
-          }
-        }
-      } finally {
-        busy.current = false
+        if (!RELOAD_CODES.includes(error.code)) return
+        const failed = await reload(s)
+        // In the background: another command may be on its way by now.
+        if (failed !== null) dispatch({ type: 'failed', error: failed, background: true })
       }
     },
-    [applyView, goneIfMissing],
+    [applyView, isOpen, reload],
   )
 
   const enter = useCallback(async (call: () => Promise<Joined>) => {

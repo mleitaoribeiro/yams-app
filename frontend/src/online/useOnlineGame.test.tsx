@@ -4,7 +4,7 @@ import * as api from '../api/client'
 import { FakeSocket } from '../test/fakeSocket'
 import type { GameResult, GameView } from '../game/types'
 import { cancelledView, finishedView, inProgressView, lobbyView, movesUpTo, resultWithTie } from '../test/fixtures'
-import { useOnlineGame } from './useOnlineGame'
+import { useOnlineGame, type OnlineGame } from './useOnlineGame'
 
 vi.mock('../api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client')>()
@@ -446,6 +446,189 @@ describe('useOnlineGame', () => {
     await waitFor(() => expect(result.current.state.cancelled).toBe('host'))
     expect(localStorage.getItem('yams.session')).toBeNull()
     expect(result.current.state.error).toBeNull()
+  })
+
+  describe('commands and views that cross', () => {
+    const at = (move: number, overrides: Partial<GameView> = {}) => inProgressView({ moves: movesUpTo(move), ...overrides })
+    const shown = (result: { current: OnlineGame }) => result.current.state.view?.moves.at(-1)?.number
+    const push = (v: GameView, socket = 0) =>
+      act(() => FakeSocket.instances[socket]?.message(JSON.stringify(v)))
+    const refused = (code = 'STALE_TURN') => new api.ApiError(code, 409)
+
+    /** A call answered by hand. */
+    function held<T>(mock: { mockReturnValueOnce(value: Promise<T>): unknown }) {
+      let resolve: (value: T) => void = () => {}
+      let reject: (e: unknown) => void = () => {}
+      const reply = new Promise<T>((yes, no) => {
+        resolve = yes
+        reject = no
+      })
+      mock.mockReturnValueOnce(reply)
+      return {
+        resolve: (value: T) => act(async () => resolve(value)),
+        reject: (e: unknown) => act(async () => reject(e)),
+      }
+    }
+    const score = (result: { current: OnlineGame }) =>
+      act(async () => void result.current.actions.score(turn, 'ONES', 3))
+
+    async function inSecondGame(result: { current: OnlineGame }) {
+      m.createGame.mockResolvedValue({ gameId: 'g-2', joinCode: 'ABCDEF', playerId: 'p-x', playerToken: 't2' })
+      act(() => result.current.leave())
+      await act(() => result.current.create('Ana'))
+    }
+
+    it('a reply older than the view on screen does not replace it, and the game is fetched', async () => {
+      const result = await loaded(at(0))
+      const reply = held(m.scoreBox)
+      await score(result)
+      push(at(2))
+      expect(result.current.state.pending).toBe(true)
+      m.getGame.mockClear()
+      const reload = held(m.getGame)
+      await reply.resolve(at(1))
+      expect(shown(result)).toBe(2)
+      expect(result.current.state.pending).toBe(false)
+      expect(m.getGame).toHaveBeenCalledTimes(1)
+      await reload.resolve(at(3))
+      expect(shown(result)).toBe(3)
+    })
+
+    it('a view pushed during that fetch wins, and a failed fetch is not reported', async () => {
+      const result = await loaded(at(0))
+      for (const end of ['overtaken', 'failed']) {
+        const reply = held(m.scoreBox)
+        await score(result)
+        push(at(2))
+        const reload = held(m.getGame)
+        await reply.resolve(at(1))
+        push(at(4))
+        await (end === 'failed' ? reload.reject(new api.ApiError('NETWORK', 0)) : reload.resolve(at(3)))
+        expect(shown(result)).toBe(4)
+        expect(result.current.state.error).toBeNull()
+      }
+    })
+
+    it('a CANCELLED reply is applied even after a newer view', async () => {
+      const result = await loaded(at(0))
+      const reply = held(m.cancelGame)
+      await act(async () => void result.current.cancel())
+      push(at(1))
+      await reply.resolve(cancelledView())
+      expect(result.current.state.cancelled).toBe('own')
+      expect(localStorage.getItem('yams.session')).toBeNull()
+    })
+
+    it('a CANCELLED reply is applied after leaving the screen', async () => {
+      const result = await loaded(at(0))
+      const reply = held(m.cancelGame)
+      await act(async () => void result.current.cancel())
+      act(() => result.current.exit())
+      await reply.resolve(cancelledView())
+      expect(result.current.state.cancelled).toBe('own')
+      expect(localStorage.getItem('yams.session')).toBeNull()
+    })
+
+    it.each(['answers', 'fails'])('sends a command during the reload after a refusal, which then %s', async (end) => {
+      const result = await loaded(at(0))
+      m.scoreBox.mockRejectedValueOnce(refused())
+      const reload = held(m.getGame)
+      await score(result)
+      expect(result.current.state.pending).toBe(false)
+      const second = held(m.scoreBox)
+      await score(result)
+      expect(m.scoreBox).toHaveBeenCalledTimes(2)
+      await (end === 'fails' ? reload.reject(new api.ApiError('NETWORK', 0)) : reload.resolve(at(1)))
+      // The end of the first command is not the end of the second.
+      expect(result.current.state.pending).toBe(true)
+      await score(result)
+      expect(m.scoreBox).toHaveBeenCalledTimes(2)
+      m.getGame.mockResolvedValue(at(2))
+      await second.resolve(at(2))
+      expect(shown(result)).toBe(2)
+      expect(result.current.state.pending).toBe(false)
+    })
+
+    it('the reload of an older refusal does not hide that of a newer one', async () => {
+      const result = await loaded(at(0))
+      m.scoreBox.mockRejectedValue(refused())
+      const first = held(m.getGame)
+      await score(result)
+      const second = held(m.getGame)
+      await score(result)
+      await first.resolve(at(1))
+      await second.resolve(at(2))
+      expect(shown(result)).toBe(2)
+    })
+
+    it('a view pushed during the reload after a refusal wins', async () => {
+      const result = await loaded(at(0))
+      m.scoreBox.mockRejectedValueOnce(refused())
+      const reload = held(m.getGame)
+      await score(result)
+      push(at(2))
+      await reload.resolve(at(1))
+      expect(shown(result)).toBe(2)
+      expect(result.current.state.error?.key).toBe('error.STALE_TURN')
+    })
+
+    it('a reply for a game just left does not land in the next one', async () => {
+      const result = await loaded(at(0))
+      const reply = held(m.scoreBox)
+      await score(result)
+      const opening = held(m.getGame)
+      await inSecondGame(result)
+      await reply.resolve(at(1))
+      expect(result.current.state.view).toBeNull()
+      await opening.resolve(at(7, { id: 'g-2' }))
+      expect(result.current.state.view?.id).toBe('g-2')
+    })
+
+    it('a command left behind neither holds back nor ends one in the next game', async () => {
+      const result = await loaded(at(0))
+      const old = held(m.scoreBox)
+      await score(result)
+      m.getGame.mockResolvedValue(at(0, { id: 'g-2' }))
+      await inSecondGame(result)
+      const next = held(m.scoreBox)
+      await score(result)
+      expect(m.scoreBox).toHaveBeenLastCalledWith('g-2', 't2', turn, 'ONES', 3)
+      await old.reject(refused())
+      expect(result.current.state.error).toBeNull()
+      expect(result.current.state.pending).toBe(true)
+      await next.resolve(at(1, { id: 'g-2' }))
+      expect(result.current.state.pending).toBe(false)
+      expect(shown(result)).toBe(1)
+    })
+
+    it('a game just left turning out to be gone does not forget the next one', async () => {
+      const result = await loaded(at(0))
+      m.scoreBox.mockRejectedValueOnce(refused())
+      const reload = held(m.getGame)
+      await score(result)
+      m.getGame.mockResolvedValue(at(0, { id: 'g-2' }))
+      await inSecondGame(result)
+      await reload.reject(new api.ApiError('UNKNOWN_GAME', 404))
+      expect(result.current.state.gone).toBe(false)
+      expect(result.current.state.session?.gameId).toBe('g-2')
+      expect(JSON.parse(localStorage.getItem('yams.session') ?? 'null').gameId).toBe('g-2')
+    })
+
+    it('a command sent before leaving the screen does not hold back one sent after coming back', async () => {
+      const result = await loaded(at(0))
+      const old = held(m.scoreBox)
+      await score(result)
+      act(() => result.current.exit())
+      await act(async () => result.current.resume())
+      const next = held(m.scoreBox)
+      await score(result)
+      expect(m.scoreBox).toHaveBeenCalledTimes(2)
+      await old.resolve(at(1))
+      expect(result.current.state.pending).toBe(true)
+      await next.resolve(at(2))
+      expect(shown(result)).toBe(2)
+      expect(result.current.state.pending).toBe(false)
+    })
   })
 
   it('closes the socket on unmount', async () => {

@@ -25,6 +25,8 @@ export type OnlineEvent =
   | { type: 'joined'; session: Session }
   /** `settles`: the reply to this phone's own command, which ends its pending state. */
   | { type: 'view'; view: GameView; settles?: boolean }
+  /** This phone's own command worked, but its reply may be older than the view held. */
+  | { type: 'settled' }
   /** `latest`: the latest move number of the view the result was asked for. */
   | { type: 'result'; result: GameResult; latest: number }
   | { type: 'pending' }
@@ -69,9 +71,10 @@ export function onlineReducer(s: OnlineState, e: OnlineEvent): OnlineState {
     case 'resume':
       return { ...initialOnlineState(e.session) }
     case 'view': {
+      // A late reply for a game this phone has left.
+      if (s.session === null || e.view.id !== s.session.gameId) return s
       // A cancelled game is over for everyone: forget it, and remember why we are back on Home.
       if (e.view.status === 'CANCELLED') {
-        if (s.session === null || e.view.id !== s.session.gameId) return s
         return { ...initialOnlineState(null), cancelled: e.view.hostId === s.session.playerId ? 'own' : 'host' }
       }
       // A reopened game has no ranking. A finished one that changed keeps the old one until the next arrives.
@@ -84,6 +87,8 @@ export function onlineReducer(s: OnlineState, e: OnlineEvent): OnlineState {
         resultFor: finished ? s.resultFor : null,
       }
     }
+    case 'settled':
+      return { ...s, pending: false }
     case 'result':
       // A slow reply for an older state of the game must not replace a newer one.
       if (s.view?.status !== 'FINISHED' || latestMove(s.view) !== e.latest) return s

@@ -87,6 +87,12 @@ describe('onlineReducer', () => {
     expect(onlineReducer(s0, { type: 'view', view: cancelledView() })).toEqual(s0)
   })
 
+  it('a view of another game than the stored one is ignored', () => {
+    const s0 = { ...initialOnlineState({ ...session, gameId: 'g-2' }), pending: true }
+    expect(onlineReducer(s0, { type: 'view', view: inProgressView(), settles: true })).toBe(s0)
+    expect(onlineReducer(initialOnlineState(null), { type: 'view', view: inProgressView() }).view).toBeNull()
+  })
+
   it('a cancelled view without a session is ignored', () => {
     const s = onlineReducer(initialOnlineState(null), { type: 'view', view: cancelledView() })
     expect(s).toEqual(initialOnlineState(null))
