@@ -154,9 +154,11 @@ commit.
      sequência, Grande sequência, Yams, Chance, **Yams extra** (50 / — ), **Total**;
    - columns: one per player in seat order, this phone's player marked "(tu)"; the box-name column
      and header row stay fixed while scrolling (more than ~5 players scroll sideways);
-   - under each name, arrows that move the column one seat (and ✕ for a removable player without a
-     phone); tapping the name lists every seat to move to; a **＋** column adds a player without a phone;
-     a player who owes boxes has the note "faltam 2" (or "falta 1");
+   - the names stand alone, except for the note "faltam 2" (or "falta 1") of a player who owes boxes;
+   - **Gerir jogadores**, beside the last-move line, shows the player controls and locks the scores until
+     **Concluído**: under each name, arrows that move the column one seat (and ✕ for a removable player
+     without a phone); tapping the name lists every seat to move to; a **＋** column adds a player without
+     a phone (`2026-12-30-manage-players-design.md`);
    - empty boxes show a tappable "＋" for the current player and for anyone who owes boxes; filled
      boxes are tappable to correct them; 0 is shown in red;
    - the box of the latest move is highlighted, with a line under the header such as

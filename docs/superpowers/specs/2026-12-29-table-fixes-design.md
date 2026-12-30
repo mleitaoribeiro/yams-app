@@ -217,6 +217,9 @@ list, there is a name field with **Juntar jogador sem telemóvel**.
 
 ### Score sheet
 
+> Since `2026-12-30-manage-players-design.md`, the arrows, ✕, the ＋ column and tapping a name are there only
+> after **Gerir jogadores**, until **Concluído**; the scores are locked meanwhile.
+
 ```
              | Ana (tu) | Rui   | Avó   |
              |  ←  →    | ←  →  | ←  →  | ＋ |     for every player
@@ -275,7 +278,7 @@ it needs iOS 16.4, or 18.4 when opened from the home screen icon.
 
 The offline engine is a port of `core` and gets the same rules, tested with the same examples. There is no
 host and no cancel, as today. The setup screen already adds and orders players; arrows, ＋ and ✕ appear
-in the game too. Nobody is marked "(sem telemóvel)", since there is only one phone. Player ids are never
+in the game too, after **Gerir jogadores**. Nobody is marked "(sem telemóvel)", since there is only one phone. Player ids are never
 reused after a removal.
 
 A game saved by the current version (`yams.offline`) must still open after the update: it is converted, with

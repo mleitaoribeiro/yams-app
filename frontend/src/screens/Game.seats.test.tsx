@@ -19,6 +19,7 @@ const ui = (view: GameView, actions: GameActions) => (
 
 function setup(view = brunoWithoutPhone(inProgressView()), actions = fakeActions()) {
   const { rerender } = render(ui(view, actions))
+  if (view.status === 'IN_PROGRESS') click('Gerir jogadores')
   return { view, actions, update: (next: GameView) => rerender(ui(next, actions)) }
 }
 
@@ -61,6 +62,7 @@ describe('Game: moving players', () => {
         <Pending />
       </I18nProvider>,
     )
+    click('Gerir jogadores')
     click('Mover Ana para a direita')
     click('Mover Ana para a direita')
     expect(reorder.mock.calls).toEqual([[['p-bruno', 'p-ana', 'p-carla'], ORDER]])

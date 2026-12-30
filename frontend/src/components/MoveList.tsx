@@ -10,10 +10,12 @@ import { useEscape } from './useEscape'
 interface Props {
   view: GameView
   actions: GameActions
+  /** Also disables Anular, besides having nothing to undo or a command pending. */
+  disabled?: boolean
 }
 
 /** The Anular button and its list of moves, which closes if the moves change meanwhile. */
-export function MoveList({ view, actions }: Props) {
+export function MoveList({ view, actions, disabled = false }: Props) {
   const { t } = useT()
   // The newest move when the list was opened; it goes stale once that is no longer the newest.
   const { dialog, open, close } = useExpiring<{ latest: number }>(() => `${latestMove(view)}`)
@@ -22,7 +24,7 @@ export function MoveList({ view, actions }: Props) {
     <>
       <button
         type="button"
-        disabled={view.moves.length === 0 || actions.pending}
+        disabled={disabled || view.moves.length === 0 || actions.pending}
         onClick={() => open({ latest: latestMove(view) })}
       >
         {t('game.undo')}

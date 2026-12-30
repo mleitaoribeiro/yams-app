@@ -79,6 +79,8 @@ export const en: Messages = {
   'game.turnOf': "{name}'s turn",
   'game.you': '(you)',
   'game.add': '＋',
+  'game.manage': 'Manage players',
+  'game.manageDone': 'Done',
   'game.undo': 'Undo',
   'game.extraYams': 'Extra Yams',
   'game.pending': '—',

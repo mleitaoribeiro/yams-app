@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import type { LiveStatus } from '../api/live'
 import { CancelGame } from '../components/CancelGame'
 import { ConnectionBanner } from '../components/ConnectionBanner'
@@ -36,16 +36,22 @@ interface Props {
 }
 
 // Room for the header, last-move line and bottom bar around the grid.
-const layoutStyle = { '--grid-offset': '13rem' } as CSSProperties
+const layoutStyle = { '--grid-offset': '14.5rem' } as CSSProperties
 // The host's "Cancelar jogo" row sits below the bottom bar.
-const hostLayoutStyle = { '--grid-offset': '16rem' } as CSSProperties
+const hostLayoutStyle = { '--grid-offset': '17.5rem' } as CSSProperties
 
 /** The game in progress: header, grid, bottom bar and the sheets opened from them. */
 export function Game(props: Props) {
   const { view, actions, me, code, live, error, onePhone = false, onDismissError, onExit, onLeave, onCancel } = props
   const { t } = useT()
   const { dialog, open, close } = useGameDialog(view)
-  useWakeLock(view.status === 'IN_PROGRESS')
+  const playing = view.status === 'IN_PROGRESS'
+  useWakeLock(playing)
+  // Managing the players: their controls show and the scores are locked. Only on this phone.
+  const [manage, setManage] = useState(false)
+  // Dropped with the game, so a finished game that is reopened starts on the scores.
+  if (manage && !playing) setManage(false)
+  const managing = manage && playing
 
   const current = view.players.find((p) => p.id === view.currentPlayerId)
   const currentSheet = view.sheets.find((s) => s.playerId === view.currentPlayerId)
@@ -87,21 +93,28 @@ export function Game(props: Props) {
         {code && <span className="game-code">{code}</span>}
         {pill !== null && <span className="turn-pill">{pill}</span>}
       </header>
-      <p className="last-line">{last ? moveText(t, view.players, last) : ''}</p>
+      <div className="last-row">
+        <p className="last-line">{last ? moveText(t, view.players, last) : ''}</p>
+        {playing && (
+          <button type="button" className="manage-btn" onClick={() => setManage(!managing)}>
+            {t(managing ? 'game.manageDone' : 'game.manage')}
+          </button>
+        )}
+      </div>
       {error && <Toast message={error} onDismiss={() => onDismissError?.()} />}
       <ScoreGrid
         view={view}
         me={me}
-        onPick={(playerId, category) => open(entryDialog(view, playerId, category))}
-        onCorrect={(playerId, category) => open(correctDialog(view, playerId, category))}
-        seating={view.status === 'IN_PROGRESS' ? seating : undefined}
+        onPick={managing ? undefined : (playerId, category) => open(entryDialog(view, playerId, category))}
+        onCorrect={managing ? undefined : (playerId, category) => open(correctDialog(view, playerId, category))}
+        seating={managing ? seating : undefined}
       />
       <div className="bottom-bar">
-        <MoveList view={view} actions={actions} />
+        <MoveList view={view} actions={actions} disabled={managing} />
         <button
           type="button"
           className="primary"
-          disabled={!currentSheet || !canExtraYams(currentSheet) || actions.pending}
+          disabled={managing || !currentSheet || !canExtraYams(currentSheet) || actions.pending}
           onClick={() => open(extraDialog(view))}
         >
           {t('game.extraYams')}

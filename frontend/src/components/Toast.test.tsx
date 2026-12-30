@@ -22,6 +22,7 @@ it('is dismissed without closing the open sheet or losing what was typed', () =>
       <Game view={inProgressView()} actions={fakeActions()} error="Falhou" onDismissError={onDismissError} />
     </I18nProvider>,
   )
+  fireEvent.click(screen.getByRole('button', { name: 'Gerir jogadores' }))
   fireEvent.click(screen.getByRole('button', { name: 'Juntar jogador sem telemóvel' }))
   fireEvent.change(screen.getByLabelText('Nome do jogador'), { target: { value: 'Avó' } })
   fireEvent.click(screen.getByRole('button', { name: 'Fechar' }))

@@ -77,6 +77,8 @@ export const pt = {
   'game.turnOf': 'Vez de {name}',
   'game.you': '(tu)',
   'game.add': '＋',
+  'game.manage': 'Gerir jogadores',
+  'game.manageDone': 'Concluído',
   'game.undo': 'Anular',
   'game.extraYams': 'Yams extra',
   'game.pending': '—',
